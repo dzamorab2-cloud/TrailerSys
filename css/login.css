@@ -1,104 +1,290 @@
+/* =========================================================
+   Login de TrailerSys
+   - Panel izquierdo: escena animada (camion en carretera,
+     colinas en paralaje y tarjetas flotantes).
+   - Panel derecho: tarjeta del formulario con entrada
+     escalonada, mostrar contrasena y estado de carga.
+   - Todas las animaciones se apagan con prefers-reduced-motion.
+   ========================================================= */
+
+/* Una sola pantalla: el mapa ocupa todo el fondo; el texto va a la
+   izquierda, el pais al centro y la tarjeta flota a la derecha. */
 .login-page {
+  position: relative;
   min-height: 100vh;
   display: grid;
-  grid-template-columns: 1.1fr 1fr;
-  background: var(--color-bg);
-  overflow-x: hidden;
+  grid-template-columns: 1fr minmax(380px, 480px);
+  background: linear-gradient(160deg, #18665a 0%, var(--color-sidebar-bg) 50%, var(--color-sidebar-bg-alt) 100%);
+  overflow: hidden;
+  overflow: clip;
+  isolation: isolate;
 }
+
+/* ---------- Panel izquierdo ---------- */
 
 .login-showcase {
   position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  padding: 56px;
-  background: linear-gradient(160deg, var(--color-sidebar-bg) 0%, var(--color-sidebar-bg-alt) 100%);
+  gap: 32px;
+  padding: 48px 56px 200px;
   color: var(--color-sidebar-text-active);
-  overflow: hidden;
 }
 
-.login-showcase::before {
-  content: "";
+/* Mapa del Ecuador de fondo */
+.login-map {
   position: absolute;
-  width: 480px;
-  height: 480px;
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--color-primary) 0%, transparent 70%);
-  opacity: 0.25;
-  top: -180px;
-  right: -160px;
+  inset: 0;
+  z-index: -2;
 }
 
-.login-showcase::after {
-  content: "";
+.login-map.leaflet-container {
+  background: transparent;
+  font-family: var(--font-family);
+}
+
+.login-map .login-map-tiles {
+  filter: saturate(1.2) contrast(1.02);
+  animation: fade-in 1.2s ease both;
+}
+
+.login-map .leaflet-control-attribution {
+  background: rgba(255, 255, 255, 0.7);
+  font-size: 10px;
+  border-radius: 0 0 0 6px;
+}
+
+/* Degradados sobre el mapa: verde a la izquierda (texto sobre el
+   Pacifico), un velo suave a la derecha (tarjeta) y abajo (carretera). */
+.login-map-shade {
   position: absolute;
-  width: 360px;
-  height: 360px;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg,
+      rgba(18, 92, 81, 0.96) 0%,
+      rgba(22, 104, 92, 0.88) 22%,
+      rgba(24, 110, 97, 0.45) 32%,
+      rgba(24, 110, 97, 0) 42%,
+      rgba(24, 110, 97, 0) 62%,
+      rgba(18, 92, 81, 0.28) 80%,
+      rgba(18, 92, 81, 0.5) 100%),
+    linear-gradient(180deg, rgba(18, 92, 81, 0.3) 0%, transparent 16%, transparent 72%, rgba(18, 92, 81, 0.6) 100%);
+}
+
+/* Ciudades */
+.login-city {
+  position: relative;
+}
+
+.login-city-dot {
+  position: absolute;
+  inset: 0;
   border-radius: 50%;
-  background: radial-gradient(circle, var(--color-accent) 0%, transparent 70%);
-  opacity: 0.18;
-  bottom: -140px;
-  left: -120px;
+  background: #ef4444;
+  border: 2.5px solid #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.login-city-hub .login-city-dot { background: #e11d48; border-width: 3px; }
+.login-city-ciudad .login-city-dot { background: #f97316; }
+.login-city-punto .login-city-dot { background: #0ea5e9; border-width: 2px; }
+
+.login-city-pulse {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: currentColor;
+  color: #ef4444;
+  animation: city-pulse 2.4s ease-out infinite;
+}
+
+.login-city-ciudad .login-city-pulse { color: #f97316; }
+.login-city-punto .login-city-pulse { color: #0ea5e9; }
+
+@keyframes city-pulse {
+  from { transform: scale(1); opacity: 0.55; }
+  to   { transform: scale(3.4); opacity: 0; }
+}
+
+.login-city em {
+  position: absolute;
+  left: calc(100% + 6px);
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  font-style: normal;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #1f2937;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+}
+
+/* Ciudades junto al borde derecho: etiqueta a la izquierda del punto */
+.login-city-left em {
+  left: auto;
+  right: calc(100% + 6px);
+}
+
+.login-city-hub em {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--color-sidebar-bg);
+}
+
+/* Rutas con trazo en movimiento */
+.login-route {
+  animation: route-flow 1.2s linear infinite;
+}
+
+@keyframes route-flow {
+  to { stroke-dashoffset: -18; }
+}
+
+/* Camiones que recorren las rutas */
+.login-truck-marker span {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--c);
+  color: #fff;
+  font-size: 13px;
+  border: 2px solid #fff;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+}
+
+@keyframes glow-drift {
+  from { transform: translate(0, 0) scale(1); }
+  to   { transform: translate(-40px, 30px) scale(1.08); }
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: 12px;
-  position: relative;
-  z-index: 1;
+  animation: fade-down 0.7s ease both;
 }
 
 .brand-mark {
   width: 44px;
   height: 44px;
-  border-radius: var(--radius-sm);
-  background: var(--color-primary);
+  border-radius: 12px;
+  background: linear-gradient(140deg, var(--color-primary-light), var(--color-primary));
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.35);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 700;
-  font-size: 1.1rem;
+  font-weight: 800;
+  font-size: 1.05rem;
   color: #fff;
+  letter-spacing: 0.02em;
 }
 
 .brand-name {
-  font-size: 1.2rem;
+  font-size: 1.25rem;
   font-weight: 700;
   letter-spacing: 0.02em;
 }
 
 .login-showcase-body {
-  position: relative;
-  z-index: 1;
-  max-width: 420px;
+  max-width: 470px;
+  margin-block: auto;
+}
+
+.login-showcase-body > * {
+  animation: fade-up 0.8s cubic-bezier(.2, .7, .2, 1) both;
+}
+.login-showcase-body > :nth-child(1) { animation-delay: 0.10s; }
+.login-showcase-body > :nth-child(2) { animation-delay: 0.20s; }
+.login-showcase-body > :nth-child(3) { animation-delay: 0.30s; }
+.login-showcase-body > :nth-child(4) { animation-delay: 0.42s; }
+
+.showcase-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  margin-bottom: 18px;
+  backdrop-filter: blur(6px);
+}
+
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #7ee2a8;
+  box-shadow: 0 0 0 0 rgba(126, 226, 168, 0.7);
+  animation: live-pulse 1.8s ease-out infinite;
+}
+
+@keyframes live-pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(126, 226, 168, 0.7); }
+  80%  { box-shadow: 0 0 0 9px rgba(126, 226, 168, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(126, 226, 168, 0); }
 }
 
 .login-showcase-body h1 {
-  font-size: 2.1rem;
-  line-height: 1.25;
+  font-size: clamp(1.9rem, 2.6vw, 2.5rem);
+  line-height: 1.18;
+  font-weight: 800;
+  letter-spacing: -0.01em;
   margin-bottom: 16px;
+}
+
+.text-highlight {
+  background: linear-gradient(90deg, var(--color-accent), #ffe3c7, var(--color-accent));
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 6s linear infinite;
+}
+
+@keyframes shimmer {
+  to { background-position: -200% 0; }
 }
 
 .login-showcase-body p {
   color: var(--color-sidebar-text);
-  line-height: 1.6;
+  line-height: 1.65;
+  font-size: 0.98rem;
 }
 
 .showcase-highlights {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 26px;
 }
 
 .showcase-highlights li {
   display: flex;
   align-items: center;
-  gap: 12px;
-  font-size: 0.9rem;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 0.86rem;
   color: var(--color-sidebar-text);
+  transition: background var(--transition), transform var(--transition);
+}
+
+.showcase-highlights li:hover {
+  background: rgba(255, 255, 255, 0.15);
+  transform: translateY(-2px);
 }
 
 .showcase-highlights i {
@@ -106,53 +292,630 @@
   font-size: 1.05rem;
 }
 
+/* ---------- Escena: carretera y camion ---------- */
+
+/* Carretera con el camion: cruza toda la pantalla por abajo */
+.showcase-scene {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 160px;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.road {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 50px;
+  background: linear-gradient(180deg, #2c3a38 0%, #222d2b 100%);
+  border-top: 3px solid rgba(255, 255, 255, 0.15);
+}
+
+.road-lines {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 200%;
+  height: 4px;
+  margin-top: -2px;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.75) 0 38px, transparent 38px 76px);
+  animation: road-move 0.9s linear infinite;
+}
+
+@keyframes road-move {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-76px); }
+}
+
+.truck {
+  position: absolute;
+  bottom: 30px;
+  left: 30%;
+  width: 260px;
+  margin-left: -130px;
+  overflow: visible;
+  animation: truck-in 1.4s cubic-bezier(.2, .7, .2, 1) 0.3s both, truck-bob 0.6s ease-in-out 1.7s infinite alternate;
+  filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.25));
+}
+
+@keyframes truck-in {
+  from { transform: translateX(-140%); }
+  to   { transform: translateX(0); }
+}
+
+@keyframes truck-bob {
+  from { transform: translateY(0); }
+  to   { transform: translateY(-1.5px); }
+}
+
+.truck-trailer { fill: #f7f5f1; }
+.truck-trailer-stripe { fill: var(--color-primary); }
+.truck-label {
+  fill: var(--color-sidebar-bg);
+  font: 800 17px var(--font-family);
+  letter-spacing: 0.02em;
+}
+.truck-hitch { fill: #3b4745; }
+.truck-cab { fill: var(--color-primary); }
+.truck-window { fill: #cfe8f0; }
+.truck-light {
+  fill: #ffe9a8;
+  animation: light-blink 2.4s ease-in-out infinite;
+}
+.truck-bumper { fill: #3b4745; }
+
+@keyframes light-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+.wheel circle:first-child { fill: #1d2524; stroke: #536361; stroke-width: 3; }
+.wheel-hub { fill: #c9d3d1; }
+.wheel-spoke {
+  stroke: #c9d3d1;
+  stroke-width: 2;
+  stroke-linecap: round;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wheel-spin 0.5s linear infinite;
+}
+
+@keyframes wheel-spin {
+  to { transform: rotate(360deg); }
+}
+
+.truck-shadow {
+  position: absolute;
+  bottom: 22px;
+  left: 30%;
+  width: 230px;
+  height: 10px;
+  margin-left: -115px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.35);
+  filter: blur(6px);
+  animation: fade-in 1s ease 1.2s both;
+}
+
+.dust {
+  position: absolute;
+  bottom: 34px;
+  left: 30%;
+  margin-left: -150px;
+}
+
+.dust span {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.35);
+  animation: dust 1.2s ease-out infinite;
+}
+.dust span:nth-child(2) { animation-delay: 0.4s; bottom: 6px; }
+.dust span:nth-child(3) { animation-delay: 0.8s; bottom: 2px; }
+
+@keyframes dust {
+  from { transform: translateX(0) scale(0.6); opacity: 0.8; }
+  to   { transform: translateX(-60px) translateY(-10px) scale(1.8); opacity: 0; }
+}
+
+/* ---------- Tarjetas flotantes ---------- */
+
+.float-card {
+  position: absolute;
+  z-index: 2;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--color-text);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.18);
+  backdrop-filter: blur(8px);
+}
+
+.float-card-route {
+  top: 6px;
+  right: 56px;
+  width: 210px;
+  animation: pop-in 0.7s cubic-bezier(.2, .9, .3, 1.3) 1.1s both, float 5s ease-in-out 1.8s infinite;
+}
+
+.float-card-status {
+  top: 14px;
+  left: 56px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 200px;
+  animation: pop-in 0.7s cubic-bezier(.2, .9, .3, 1.3) 1.4s both, float 6s ease-in-out 2.1s infinite reverse;
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.92); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.float-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--color-sidebar-bg);
+  margin-bottom: 4px;
+}
+
+.mini-route {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.mini-route-base {
+  fill: none;
+  stroke: var(--color-border);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.mini-route-trace {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 220;
+  stroke-dashoffset: 220;
+  animation: route-draw 3.6s ease-in-out 1.6s infinite;
+}
+
+@keyframes route-draw {
+  0%   { stroke-dashoffset: 220; }
+  60%  { stroke-dashoffset: 0; }
+  85%  { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+
+.mini-route-start { fill: var(--color-primary); }
+.mini-route-end { fill: var(--color-accent-dark); }
+.mini-route-end-pulse {
+  fill: var(--color-accent-dark);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pin-pulse 1.8s ease-out infinite;
+}
+
+@keyframes pin-pulse {
+  from { transform: scale(1); opacity: 0.6; }
+  to   { transform: scale(3.2); opacity: 0; }
+}
+
+.mini-route-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.68rem;
+  color: var(--color-text-muted);
+  margin-top: 2px;
+}
+
+.status-icon {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--color-primary-tint);
+  color: var(--color-primary-dark);
+  font-size: 1.05rem;
+}
+
+.status-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.status-text strong {
+  display: block;
+  font-size: 0.8rem;
+  margin-bottom: 6px;
+}
+
+.status-bar {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-border);
+  overflow: hidden;
+}
+
+.status-bar span {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--color-primary), var(--color-primary-light));
+  animation: progress 4s ease-in-out 1.8s infinite;
+}
+
+@keyframes progress {
+  0%   { width: 8%; }
+  70%  { width: 92%; }
+  100% { width: 92%; }
+}
+
+/* ---------- Panel derecho ---------- */
+
 .login-panel {
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 40px;
+  padding: 40px 48px 170px 16px;
   min-width: 0;
 }
 
 .login-form-wrap {
   width: 100%;
-  max-width: 380px;
+  max-width: 400px;
   min-width: 0;
 }
 
-.login-form-wrap h2 {
-  font-size: 1.5rem;
+.login-card {
+  position: relative;
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(16px) saturate(1.2);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 34px 32px 30px;
+  border-color: rgba(255, 255, 255, 0.7);
+  box-shadow: 0 30px 70px rgba(10, 45, 40, 0.35), 0 2px 8px rgba(0, 0, 0, 0.08);
+  animation: card-in 0.8s cubic-bezier(.2, .7, .2, 1) 0.15s both;
+}
+
+.login-form-wrap.is-shaking {
+  animation: shake 0.45s cubic-bezier(.36, .07, .19, .97);
+}
+
+.login-card.is-success {
+  box-shadow: 0 24px 60px rgba(79, 143, 82, 0.28), 0 0 0 3px color-mix(in srgb, var(--color-primary) 35%, transparent);
+  transition: box-shadow 0.3s ease;
+}
+
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(24px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes shake {
+  10%, 90% { transform: translateX(-2px); }
+  20%, 80% { transform: translateX(4px); }
+  30%, 50%, 70% { transform: translateX(-7px); }
+  40%, 60% { transform: translateX(7px); }
+}
+
+.login-card > *:not(.login-card-icon) {
+  animation: fade-up 0.6s ease both;
+}
+.login-card > :nth-child(2) { animation-delay: 0.30s; }
+.login-card > :nth-child(3) { animation-delay: 0.38s; }
+.login-card > :nth-child(4) { animation-delay: 0.42s; }
+.login-card > :nth-child(5) { animation-delay: 0.48s; }
+
+.login-card-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 18px;
+  font-size: 1.4rem;
+  color: #fff;
+  background: linear-gradient(140deg, var(--color-sidebar-bg-alt), var(--color-primary));
+  box-shadow: 0 10px 22px rgba(31, 122, 108, 0.3);
+  animation: icon-in 0.7s cubic-bezier(.2, .9, .3, 1.4) 0.25s both;
+}
+
+@keyframes icon-in {
+  from { opacity: 0; transform: scale(0.4) rotate(-20deg); }
+  to   { opacity: 1; transform: scale(1) rotate(0); }
+}
+
+.login-card h2 {
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
   margin-bottom: 6px;
 }
 
-.login-form-wrap .subtitle {
+.login-card .subtitle {
   color: var(--color-text-muted);
-  margin-bottom: 30px;
+  margin-bottom: 26px;
   font-size: 0.92rem;
 }
 
-.login-footer-note {
-  margin-top: 22px;
-  font-size: 0.78rem;
+.login-card .alert {
+  margin-bottom: 18px;
+  animation: fade-up 0.35s ease both;
+}
+
+/* Campos: enfoque mas visible y sin perder los estilos globales */
+.login-card .field input {
+  background: #f4f7f8;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background var(--transition-fast);
+}
+
+.login-card .field input:hover {
+  border-color: color-mix(in srgb, var(--color-sidebar-bg) 35%, var(--color-border));
+}
+
+.login-card .field input:focus {
+  background: #fff;
+  border-color: var(--color-sidebar-bg);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-sidebar-bg) 16%, transparent);
+}
+
+.login-card .input-wrap i {
+  transition: color var(--transition-fast), transform var(--transition-fast);
+}
+
+.login-card .input-wrap:focus-within > i {
+  color: var(--color-sidebar-bg);
+  transform: scale(1.1);
+}
+
+#contrasena {
+  padding-right: 46px;
+}
+
+.toggle-password {
+  position: absolute;
+  right: 6px;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
   color: var(--color-text-muted);
+  display: grid;
+  place-items: center;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.toggle-password i {
+  position: static;
+  font-size: 1.05rem;
+}
+
+.toggle-password:hover {
+  background: var(--color-primary-tint);
+  color: var(--color-primary-darker);
+}
+
+.caps-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--color-warning);
+  animation: fade-up 0.25s ease both;
+}
+
+/* Boton con brillo, flecha que avanza y estado de carga */
+.btn-login {
+  position: relative;
+  overflow: hidden;
+  margin-top: 6px;
+  padding: 13px 22px;
+  background: linear-gradient(135deg, var(--color-sidebar-bg) 0%, var(--color-primary) 100%);
+  box-shadow: 0 10px 22px rgba(31, 122, 108, 0.28);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast), filter var(--transition-fast);
+}
+
+.btn-login:hover {
+  background: linear-gradient(135deg, var(--color-sidebar-bg) 0%, var(--color-primary) 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 14px 28px rgba(31, 122, 108, 0.34);
+  filter: brightness(1.05);
+}
+
+.btn-login::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -60%;
+  width: 40%;
+  height: 100%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  transform: skewX(-20deg);
+  animation: btn-shine 3.8s ease-in-out 2s infinite;
+}
+
+@keyframes btn-shine {
+  0%   { left: -60%; }
+  30%  { left: 130%; }
+  100% { left: 130%; }
+}
+
+.btn-login-content {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: opacity var(--transition-fast), transform var(--transition-fast);
+}
+
+.btn-login:hover .bi-box-arrow-in-right {
+  animation: nudge 0.6s ease-in-out infinite alternate;
+}
+
+@keyframes nudge {
+  to { transform: translateX(3px); }
+}
+
+.btn-spinner {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 255, 255, 0.4);
+  border-top-color: #fff;
+  opacity: 0;
+  transform: scale(0.5);
+  transition: opacity var(--transition-fast), transform var(--transition-fast);
+}
+
+.btn-login.is-loading,
+.btn-login.is-success {
+  opacity: 1;
+  cursor: progress;
+}
+
+.btn-login.is-loading .btn-login-content {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.btn-login.is-loading .btn-spinner {
+  opacity: 1;
+  transform: scale(1);
+  animation: spin 0.7s linear infinite;
+}
+
+.btn-login.is-success {
+  background: var(--color-success);
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.login-footer-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 16px;
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.9);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
   text-align: center;
+  animation: fade-in 1s ease 0.8s both;
+}
+
+.login-footer-note i {
+  color: #9ee2b5;
+}
+
+/* ---------- Animaciones comunes ---------- */
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fade-down {
+  from { opacity: 0; transform: translateY(-10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* ---------- Responsivo ---------- */
+
+@media (max-width: 1180px) {
+  .login-showcase { padding: 40px 32px 200px; }
+  .login-showcase-body h1 { font-size: 1.8rem; }
+  .float-card-status { left: 32px; }
 }
 
 @media (max-width: 900px) {
+  /* En celular: marca arriba, tarjeta sobre el mapa, camion abajo. */
   .login-page {
     grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
   }
 
   .login-showcase {
+    padding: 22px 24px 0;
+    gap: 0;
+  }
+
+  .login-showcase-body,
+  .float-card {
     display: none;
   }
 
+  .login-map-shade {
+    background: linear-gradient(180deg, rgba(18, 92, 81, 0.75) 0%, rgba(18, 92, 81, 0.25) 30%, rgba(18, 92, 81, 0.25) 70%, rgba(18, 92, 81, 0.7) 100%);
+  }
+
+  .showcase-scene { height: 110px; }
+
+  .truck {
+    width: 170px;
+    margin-left: -85px;
+    bottom: 26px;
+  }
+
+  .truck-shadow {
+    width: 150px;
+    margin-left: -75px;
+  }
+
   .login-panel {
-    padding: 24px;
+    align-items: flex-start;
+    padding: 20px 16px 130px;
   }
 }
 
 @media (max-width: 420px) {
-  .login-panel { padding: 20px 16px; }
-  .login-form-wrap h2 { font-size: 1.3rem; }
+  .login-card { padding: 26px 20px 22px; }
+  .login-card h2 { font-size: 1.35rem; }
+  .login-card-icon { width: 46px; height: 46px; font-size: 1.2rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

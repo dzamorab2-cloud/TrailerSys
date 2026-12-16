@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TrailerSys · Iniciar sesión</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" />
+  <link rel="stylesheet" href="css/leaflet.css" />
   <link rel="stylesheet" href="css/variables.css" />
   <link rel="stylesheet" href="css/base.css" />
   <link rel="stylesheet" href="css/components.css" />
@@ -14,70 +15,127 @@
 </head>
 <body>
   <div class="login-page">
-    <section class="login-showcase">
+    <!-- Mapa del Ecuador de fondo en toda la pantalla (js/login-map.js) -->
+    <div id="loginMap" class="login-map" aria-hidden="true"></div>
+    <div class="login-map-shade" aria-hidden="true"></div>
+
+    <section class="login-showcase" aria-hidden="false">
+
       <div class="brand">
         <div class="brand-mark">TS</div>
         <span class="brand-name">TrailerSys</span>
       </div>
 
       <div class="login-showcase-body">
-        <h1>Gestión inteligente de flota y transporte</h1>
+        <span class="showcase-kicker"><span class="live-dot"></span> Operación en tiempo real</span>
+        <h1>Gestión inteligente de <span class="text-highlight">flota y transporte</span></h1>
         <p>
           Centraliza vehículos, conductores, clientes, cargas, viajes,
           seguimiento y mantenimientos en una sola plataforma.
         </p>
+
+        <ul class="showcase-highlights">
+          <li><i class="bi bi-truck"></i> Control de flota</li>
+          <li><i class="bi bi-geo-alt"></i> Seguimiento de viajes</li>
+          <li><i class="bi bi-tools"></i> Mantenimientos</li>
+          <li><i class="bi bi-receipt"></i> Facturación y reportes</li>
+        </ul>
       </div>
 
-      <ul class="showcase-highlights">
-        <li><i class="bi bi-truck"></i> Control de flota en tiempo real</li>
-        <li><i class="bi bi-people"></i> Gestión de conductores y clientes</li>
-        <li><i class="bi bi-tools"></i> Mantenimientos preventivos y correctivos</li>
-        <li><i class="bi bi-bar-chart"></i> Reportes e indicadores operativos</li>
-      </ul>
     </section>
 
     <section class="login-panel">
       <div class="login-form-wrap">
-        <h2>Bienvenido de vuelta</h2>
-        <p class="subtitle">Ingresa tus credenciales para acceder al sistema.</p>
+        <div class="login-card">
+          <div class="login-card-icon" aria-hidden="true"><i class="bi bi-shield-lock"></i></div>
+          <h2>Bienvenido de vuelta</h2>
+          <p class="subtitle">Ingresa tus credenciales para acceder al sistema.</p>
 
-        <div id="loginAlert" class="alert alert-danger" hidden>
-          <i class="bi bi-exclamation-circle"></i>
-          <span id="loginAlertText">Usuario y contraseña son obligatorios.</span>
+          <div id="loginAlert" class="alert alert-danger" role="alert" hidden>
+            <i class="bi bi-exclamation-circle"></i>
+            <span id="loginAlertText">Usuario y contraseña son obligatorios.</span>
+          </div>
+
+          <form id="loginForm" novalidate>
+            <div class="field" id="fieldUsuario">
+              <label for="usuario">Usuario</label>
+              <div class="input-wrap">
+                <i class="bi bi-person"></i>
+                <input type="text" id="usuario" name="usuario" autocomplete="username" placeholder="tu.usuario" />
+              </div>
+              <span class="field-error"></span>
+            </div>
+
+            <div class="field" id="fieldContrasena">
+              <label for="contrasena">Contraseña</label>
+              <div class="input-wrap">
+                <i class="bi bi-lock"></i>
+                <input type="password" id="contrasena" name="contrasena" autocomplete="current-password" placeholder="Ingresa tu contraseña" />
+                <button type="button" class="toggle-password" id="togglePassword" aria-label="Mostrar contraseña" aria-pressed="false">
+                  <i class="bi bi-eye"></i>
+                </button>
+              </div>
+              <span class="caps-hint" id="capsHint" hidden><i class="bi bi-capslock"></i> Bloq Mayús está activado</span>
+              <span class="field-error"></span>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block btn-login">
+              <span class="btn-login-content">
+                <i class="bi bi-box-arrow-in-right"></i>
+                <span class="btn-login-text">Iniciar sesión</span>
+              </span>
+              <span class="btn-spinner" aria-hidden="true"></span>
+            </button>
+          </form>
         </div>
 
-        <form id="loginForm" novalidate>
-          <div class="field" id="fieldUsuario">
-            <label for="usuario">Usuario</label>
-            <div class="input-wrap">
-              <i class="bi bi-person"></i>
-              <input type="text" id="usuario" name="usuario" autocomplete="username" placeholder="tu.usuario" />
-            </div>
-            <span class="field-error"></span>
-          </div>
-
-          <div class="field" id="fieldContrasena">
-            <label for="contrasena">Contraseña</label>
-            <div class="input-wrap">
-              <i class="bi bi-lock"></i>
-              <input type="password" id="contrasena" name="contrasena" autocomplete="current-password" placeholder="Ingresa tu contraseña" />
-            </div>
-            <span class="field-error"></span>
-          </div>
-
-          <button type="submit" class="btn btn-primary btn-block">
-            <i class="bi bi-box-arrow-in-right"></i>
-            Iniciar sesión
-          </button>
-        </form>
-
         <p class="login-footer-note">
-          Conectado al backend TrailerSys · el rol se asigna según el usuario autenticado.
+          <i class="bi bi-shield-check"></i>
+          Conexión segura · el rol se asigna según el usuario autenticado.
         </p>
       </div>
     </section>
+
+    <!-- Escena animada: tarjetas flotantes + camion sobre la carretera.
+         Es decorativa, por eso va oculta para lectores de pantalla. -->
+    <div class="showcase-scene" aria-hidden="true">
+      <div class="float-card float-card-status">
+        <div class="status-icon"><i class="bi bi-box-seam"></i></div>
+        <div class="status-text">
+          <strong>Carga en camino</strong>
+          <div class="status-bar"><span></span></div>
+        </div>
+      </div>
+
+      <div class="road">
+        <div class="road-lines"></div>
+      </div>
+
+      <svg class="truck" viewBox="0 0 260 96">
+        <!-- Remolque -->
+        <rect class="truck-trailer" x="4" y="8" width="160" height="62" rx="6" />
+        <rect class="truck-trailer-stripe" x="4" y="52" width="160" height="6" />
+        <text class="truck-label" x="84" y="40" text-anchor="middle">TrailerSys</text>
+        <!-- Enganche -->
+        <rect class="truck-hitch" x="162" y="62" width="14" height="6" rx="2" />
+        <!-- Cabina -->
+        <path class="truck-cab" d="M172 70 V30 a6 6 0 0 1 6 -6 h34 l22 22 a8 8 0 0 1 2 5 V70 Z" />
+        <path class="truck-window" d="M200 30 h11 l16 16 h-27 Z" />
+        <rect class="truck-light" x="232" y="56" width="6" height="6" rx="2" />
+        <rect class="truck-bumper" x="170" y="66" width="70" height="6" rx="3" />
+        <!-- Ruedas -->
+        <g class="wheel" transform="translate(36 74)"><circle r="12" /><circle class="wheel-hub" r="4" /><path class="wheel-spoke" d="M0 -9 V9 M-9 0 H9" /></g>
+        <g class="wheel" transform="translate(66 74)"><circle r="12" /><circle class="wheel-hub" r="4" /><path class="wheel-spoke" d="M0 -9 V9 M-9 0 H9" /></g>
+        <g class="wheel" transform="translate(138 74)"><circle r="12" /><circle class="wheel-hub" r="4" /><path class="wheel-spoke" d="M0 -9 V9 M-9 0 H9" /></g>
+        <g class="wheel" transform="translate(214 74)"><circle r="12" /><circle class="wheel-hub" r="4" /><path class="wheel-spoke" d="M0 -9 V9 M-9 0 H9" /></g>
+      </svg>
+      <div class="truck-shadow"></div>
+      <div class="dust"><span></span><span></span><span></span></div>
+    </div>
   </div>
 
+  <script src="js/vendor/leaflet.js"></script>
+  <script src="js/login-map.js"></script>
   <script src="js/roles.js"></script>
   <script src="js/api-client.js"></script>
   <script src="js/auth.js"></script>
