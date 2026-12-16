@@ -1,0 +1,93 @@
+/* Mapa del Ecuador con rutas (js/ecuador-rutas.js): ciudades, rutas y
+   camiones. Lo usan el login y el Dashboard. */
+
+.mapa-rutas-tiles {
+  filter: saturate(1.2) contrast(1.02);
+}
+
+/* Ciudades */
+/* Ojo: no cambiar "position" de .mapa-ciudad. Leaflet ubica cada
+   marcador con position:absolute (.leaflet-marker-icon); si se pisa con
+   relative, los marcadores se apilan y cada ciudad aparece corrida. */
+
+.mapa-ciudad-punto {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #ef4444;
+  border: 2.5px solid #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.mapa-ciudad-tipo-hub .mapa-ciudad-punto { background: #e11d48; border-width: 3px; }
+.mapa-ciudad-tipo-ciudad .mapa-ciudad-punto { background: #f97316; }
+.mapa-ciudad-tipo-punto .mapa-ciudad-punto { background: #0ea5e9; border-width: 2px; }
+
+.mapa-ciudad-pulso {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: currentColor;
+  color: #ef4444;
+  animation: mapa-pulso 2.4s ease-out infinite;
+}
+
+.mapa-ciudad-tipo-ciudad .mapa-ciudad-pulso { color: #f97316; }
+.mapa-ciudad-tipo-punto .mapa-ciudad-pulso { color: #0ea5e9; }
+
+@keyframes mapa-pulso {
+  from { transform: scale(1); opacity: 0.55; }
+  to   { transform: scale(3.4); opacity: 0; }
+}
+
+.mapa-ciudad em {
+  position: absolute;
+  left: calc(100% + 6px);
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  font-style: normal;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #1f2937;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+}
+
+/* Ciudades junto al borde derecho: etiqueta a la izquierda del punto */
+.mapa-ciudad-izq em {
+  left: auto;
+  right: calc(100% + 6px);
+}
+
+.mapa-ciudad-tipo-hub em {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--color-sidebar-bg);
+}
+
+/* Rutas con trazo en movimiento */
+.mapa-ruta {
+  animation: mapa-ruta-flujo 1.2s linear infinite;
+}
+
+@keyframes mapa-ruta-flujo {
+  to { stroke-dashoffset: -18; }
+}
+
+/* Camiones que recorren las rutas */
+.mapa-camion span {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--c);
+  color: #fff;
+  font-size: 13px;
+  border: 2px solid #fff;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+}
+

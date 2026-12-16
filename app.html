@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="css/viajes.css" />
   <link rel="stylesheet" href="css/seguimiento.css" />
   <link rel="stylesheet" href="css/reportes.css" />
+  <link rel="stylesheet" href="css/ecuador-rutas.css" />
   <link rel="stylesheet" href="css/dashboard.css" />
   <link rel="stylesheet" href="css/configuracion.css" />
   <link rel="stylesheet" href="css/facturacion.css" />
@@ -100,56 +101,94 @@
       <main class="main-content">
         <section class="module" id="module-dashboard" data-module="dashboard">
           <div id="dashboardGenericView">
-            <div class="module-header">
-              <div>
+            <!-- Encabezado de bienvenida -->
+            <section class="dash-hero">
+              <div class="dash-hero-text">
+                <span class="dash-hero-saludo" id="dashHeroSaludo">Hola</span>
                 <h1>Dashboard</h1>
-                <p>Resumen general de la operación.</p>
+                <p>
+                  <span id="dashHeroFecha">Resumen general de la operación.</span>
+                  <span class="dash-hero-live" id="dashHeroEnRuta" hidden><span class="dash-live-dot"></span><span></span></span>
+                </p>
               </div>
-            </div>
+              <div class="dash-hero-actions">
+                <button type="button" class="dash-hero-btn" data-goto="viajes"><i class="bi bi-plus-circle"></i> Viajes</button>
+                <button type="button" class="dash-hero-btn" data-goto="cargas"><i class="bi bi-box-seam"></i> Cargas</button>
+                <button type="button" class="dash-hero-btn" data-goto="seguimiento"><i class="bi bi-geo-alt"></i> Seguimiento</button>
+                <button type="button" class="dash-hero-btn" data-goto="reportes"><i class="bi bi-bar-chart"></i> Reportes</button>
+              </div>
+            </section>
 
-            <div class="stats-row" id="dashboardStats"></div>
+            <div class="stats-row dash-stats" id="dashboardStats"></div>
 
-            <div class="dashboard-panel card" id="dashboardTendenciaPanel">
-              <div class="dashboard-panel-header"><i class="bi bi-graph-up"></i><h3>Viajes de los últimos 7 días</h3></div>
-              <div id="dashboardTendenciaChart"></div>
-            </div>
+            <div class="dash-row dash-row-a">
+              <div class="dashboard-panel card dash-trend" id="dashboardTendenciaPanel">
+                <div class="dash-trend-head">
+                  <div class="dashboard-panel-header">
+                    <i class="bi bi-graph-up"></i>
+                    <div>
+                      <h3 id="dashTendenciaTitulo">Viajes de los últimos 7 días</h3>
+                      <span class="dash-trend-total" id="dashTendenciaTotal"></span>
+                    </div>
+                  </div>
+                  <div class="dash-segmented" role="group" aria-label="Período">
+                    <button type="button" data-periodo="7d" class="active">7 días</button>
+                    <button type="button" data-periodo="30d">30 días</button>
+                    <button type="button" data-periodo="12m">12 meses</button>
+                  </div>
+                </div>
+                <div id="dashboardTendenciaChart" class="dash-chart"></div>
+              </div>
 
-            <div class="dashboard-cards-grid dashboard-rings-row">
-              <article class="card dashboard-ring-card">
+              <article class="card dashboard-ring-card dash-ring">
                 <h3><i class="bi bi-truck"></i> Flota disponible</h3>
                 <div id="dashboardFlotaRing"></div>
               </article>
-              <article class="card dashboard-ring-card">
+            </div>
+
+            <div class="dash-row dash-row-b">
+              <div class="dashboard-panel card dash-map-panel" id="dashboardMapaPanel">
+                <div class="dashboard-panel-header">
+                  <i class="bi bi-geo"></i>
+                  <h3>Viajes en ruta</h3>
+                  <span class="dash-map-chip" id="dashMapaResumen"><span class="dash-live-dot"></span> Cargando…</span>
+                </div>
+                <div class="dash-map-wrap">
+                  <div class="dashboard-ecuador-map dash-map" id="dashboardEcuadorMap"></div>
+                  <div class="dash-map-empty" id="dashMapaVacio" hidden><i class="bi bi-truck"></i><strong>No hay viajes en curso ahora mismo</strong></div>
+                </div>
+                <div class="dash-map-list" id="dashMapaLista"></div>
+              </div>
+
+              <div class="dash-side">
+                <div class="dashboard-panel card" id="dashboardAlertasPanel">
+                  <div class="dashboard-panel-header">
+                    <i class="bi bi-bell"></i>
+                    <h3>Alertas operativas</h3>
+                  </div>
+                  <div id="dashboardAlertas"></div>
+                </div>
+
+                <div class="dashboard-panel card" id="dashboardViajesPanel">
+                  <div class="dashboard-panel-header">
+                    <i class="bi bi-signpost-split"></i>
+                    <h3>Próximos viajes</h3>
+                  </div>
+                  <div id="dashboardViajes"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="dash-row dash-row-c">
+              <article class="card dashboard-ring-card dash-ring">
                 <h3><i class="bi bi-person-badge"></i> Conductores activos</h3>
                 <div id="dashboardConductoresRing"></div>
               </article>
-            </div>
 
-            <div class="dashboard-grid">
-              <div class="dashboard-panel card" id="dashboardAlertasPanel">
-                <div class="dashboard-panel-header">
-                  <i class="bi bi-bell"></i>
-                  <h3>Alertas operativas</h3>
-                </div>
-                <div id="dashboardAlertas"></div>
+              <div class="dashboard-panel card availability-panel" id="dashboardDisponibilidadPanel">
+                <div class="dashboard-panel-header"><i class="bi bi-clipboard2-pulse"></i><h3>Panel de disponibilidad</h3></div>
+                <div class="availability-grid" id="dashboardDisponibilidad"><div class="dashboard-empty">Cargando disponibilidad…</div></div>
               </div>
-
-              <div class="dashboard-panel card" id="dashboardViajesPanel">
-                <div class="dashboard-panel-header">
-                  <i class="bi bi-signpost-split"></i>
-                  <h3>Próximos viajes</h3>
-                </div>
-                <div id="dashboardViajes"></div>
-              </div>
-            </div>
-            <div class="dashboard-panel card availability-panel" id="dashboardDisponibilidadPanel">
-              <div class="dashboard-panel-header"><i class="bi bi-clipboard2-pulse"></i><h3>Panel de disponibilidad</h3></div>
-              <div class="availability-grid" id="dashboardDisponibilidad"><div class="dashboard-empty">Cargando disponibilidad…</div></div>
-            </div>
-
-            <div class="dashboard-panel card" id="dashboardMapaPanel">
-              <div class="dashboard-panel-header"><i class="bi bi-geo"></i><h3>Ecuador</h3></div>
-              <div class="dashboard-ecuador-map" id="dashboardEcuadorMap" aria-hidden="true"></div>
             </div>
           </div>
 

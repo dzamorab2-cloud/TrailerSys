@@ -174,6 +174,124 @@ class DashboardControllerTest {
     }
 
     @Test
+    void tendenciaDeTreintaDiasDevuelveTreintaPuntos() throws Exception {
+        String token = tokenPara("admindashboard5", Rol.ADMINISTRADOR);
+        String body = mockMvc.perform(get("/api/dashboard/tendencia").param("periodo", "30d")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        var json = objectMapper.readTree(body);
+        assertThat(json.get("periodo").asText()).isEqualTo("30d");
+        assertThat(json.get("viajesPorDia")).hasSize(30);
+    }
+
+    @Test
+    void tendenciaDeDoceMesesDevuelveUnPuntoPorMesYElTotal() throws Exception {
+        Vehiculo vehiculo = vehiculoRepository.save(new Vehiculo(
+                "DASH-0003", "Marca", "Modelo", "Tipo", 2020, "Rojo", EstadoVehiculo.DISPONIBLE, 0, 0, null, null));
+        Conductor conductor = conductorRepository.save(new Conductor(
+                "Conductor Dashboard Meses", "CI-DASH-MES", "0999999999", null, "LIC-MES", "Tipo B",
+                LocalDate.now().plusYears(1), EstadoConductor.DISPONIBLE, null, null, null));
+        Cliente cliente = clienteRepository.save(new Cliente(
+                "Cliente Dashboard Meses", "CI-DASH-MES", EstadoCliente.ACTIVO, "0999999999", null, "Direccion", null, null));
+
+        // Hace 2 meses: no entra en 7d ni en 30d, pero si en 12m.
+        viajeRepository.save(new Viaje(vehiculo, conductor, cliente, null, "Meses", "Meses",
+                LocalDateTime.now().minusMonths(2), EstadoViaje.FINALIZADO, null));
+
+        String token = tokenPara("admindashboard6", Rol.ADMINISTRADOR);
+        String body = mockMvc.perform(get("/api/dashboard/tendencia").param("periodo", "12m")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        var json = objectMapper.readTree(body);
+        var puntos = json.get("viajesPorDia");
+        assertThat(json.get("periodo").asText()).isEqualTo("12m");
+        assertThat(puntos).hasSize(12);
+        assertThat(puntos.get(9).get("cantidad").asLong()).isGreaterThanOrEqualTo(1);
+
+        long suma = 0;
+        for (var p : puntos) suma += p.get("cantidad").asLong();
+        assertThat(json.get("total").asLong()).isEqualTo(suma);
+    }
+
+    @Test
+    void tendenciaConPeriodoDesconocidoUsaSieteDias() throws Exception {
+        String token = tokenPara("admindashboard7", Rol.ADMINISTRADOR);
+        String body = mockMvc.perform(get("/api/dashboard/tendencia").param("periodo", "xyz")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(objectMapper.readTree(body).get("viajesPorDia")).hasSize(7);
+    }
+
+    @Test
+    void viajesEnRutaDevuelveSoloEnCursoConCoordenadasYSuTrazado() throws Exception {
+        Vehiculo vehiculo = vehiculoRepository.save(new Vehiculo(
+                "DASH-0004", "Marca", "Modelo", "Tipo", 2020, "Rojo", EstadoVehiculo.DISPONIBLE, 0, 0, null, null));
+        Conductor conductor = conductorRepository.save(new Conductor(
+                "Conductor Dashboard Ruta", "CI-DASH-RUTA", "0999999999", null, "LIC-RUTA", "Tipo B",
+                LocalDate.now().plusYears(1), EstadoConductor.DISPONIBLE, null, null, null));
+        Cliente cliente = clienteRepository.save(new Cliente(
+                "Cliente Dashboard Ruta", "CI-DASH-RUTA", EstadoCliente.ACTIVO, "0999999999", null, "Direccion", null, null));
+
+        Viaje enCurso = new Viaje(vehiculo, conductor, cliente, null, "EnRuta-Origen", "EnRuta-Destino",
+                LocalDateTime.now(), EstadoViaje.EN_CURSO, null);
+        enCurso.setRutaOrigenLat(-0.18);
+        enCurso.setRutaOrigenLng(-78.47);
+        enCurso.setRutaDestinoLat(-2.17);
+        enCurso.setRutaDestinoLng(-79.92);
+        enCurso.setRutaDuracionMin(480.0);
+        enCurso.setRutaPath("[{\"lat\":-0.18,\"lng\":-78.47},{\"lat\":-1.0,\"lng\":-79.4},{\"lat\":-2.17,\"lng\":-79.92}]");
+        viajeRepository.save(enCurso);
+
+        Viaje programado = new Viaje(vehiculo, conductor, cliente, null, "EnRuta-Programado", "EnRuta-Programado",
+                LocalDateTime.now().plusHours(1), EstadoViaje.PROGRAMADO, null);
+        programado.setRutaOrigenLat(-0.18);
+        programado.setRutaOrigenLng(-78.47);
+        programado.setRutaDestinoLat(-2.17);
+        programado.setRutaDestinoLng(-79.92);
+        viajeRepository.save(programado);
+
+        String token = tokenPara("admindashboard8", Rol.ADMINISTRADOR);
+        String body = mockMvc.perform(get("/api/dashboard/viajes-en-ruta").param("limite", "10")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        var viajes = objectMapper.readTree(body);
+        assertThat(viajes.size()).isLessThanOrEqualTo(10);
+        assertThat(viajes.findValuesAsText("origen")).contains("EnRuta-Origen").doesNotContain("EnRuta-Programado");
+        for (var v : viajes) {
+            if ("EnRuta-Origen".equals(v.get("origen").asText())) {
+                assertThat(v.get("path")).hasSize(3);
+                assertThat(v.get("placa").asText()).isEqualTo("DASH-0004");
+            }
+        }
+    }
+
+    @Test
+    void viajesEnRutaNuncaDevuelveMasDeDiez() throws Exception {
+        String token = tokenPara("admindashboard9", Rol.ADMINISTRADOR);
+        String body = mockMvc.perform(get("/api/dashboard/viajes-en-ruta").param("limite", "500")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(objectMapper.readTree(body).size()).isLessThanOrEqualTo(10);
+    }
+
+    @Test
+    void clienteNoPuedeVerLosViajesEnRuta() throws Exception {
+        String token = tokenPara("clientedashboardruta", Rol.CLIENTE);
+        mockMvc.perform(get("/api/dashboard/viajes-en-ruta").header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void supervisorPuedeVerLaTendencia() throws Exception {
         String token = tokenPara("supervisordashboard", Rol.SUPERVISOR);
         mockMvc.perform(get("/api/dashboard/tendencia").header("Authorization", "Bearer " + token))

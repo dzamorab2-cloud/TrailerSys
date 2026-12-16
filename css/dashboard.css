@@ -338,3 +338,545 @@
 @media (max-width: 640px) {
   .cliente-dashboard-mapa { height: 360px; }
 }
+
+/* =========================================================
+   Dashboard general (Administrador / Coordinador) - v2
+   Encabezado de bienvenida, indicadores animados, tendencia con
+   periodos y mapa de rutas. Todo acotado a #dashboardGenericView para
+   no tocar los dashboards de los otros roles.
+   ========================================================= */
+
+#dashboardGenericView {
+  --dash-gap: 18px;
+}
+
+/* ---------- Encabezado ---------- */
+.dash-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  padding: 26px 28px;
+  margin-bottom: var(--dash-gap);
+  border-radius: var(--radius-lg);
+  color: #fff;
+  background: linear-gradient(130deg, #18665a 0%, var(--color-sidebar-bg) 45%, var(--color-sidebar-bg-alt) 75%, var(--color-primary) 100%);
+  box-shadow: 0 16px 36px rgba(31, 122, 108, 0.25);
+  overflow: hidden;
+  isolation: isolate;
+  animation: dash-up 0.6s cubic-bezier(.2, .7, .2, 1) both;
+}
+
+.dash-hero::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 420px;
+  height: 420px;
+  right: -120px;
+  top: -200px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(239, 198, 160, 0.45) 0%, transparent 65%);
+}
+
+.dash-hero-saludo {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+  margin-bottom: 2px;
+}
+
+#dashboardGenericView .dash-hero h1 {
+  font-size: 1.9rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: #fff;
+}
+
+.dash-hero-text p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 6px;
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.dash-hero-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 11px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+.dash-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #7ee2a8;
+  animation: dash-live 1.8s ease-out infinite;
+}
+
+@keyframes dash-live {
+  0%   { box-shadow: 0 0 0 0 rgba(126, 226, 168, 0.7); }
+  80%  { box-shadow: 0 0 0 9px rgba(126, 226, 168, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(126, 226, 168, 0); }
+}
+
+.dash-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dash-hero-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  backdrop-filter: blur(4px);
+  transition: background var(--transition-fast), transform var(--transition-fast);
+}
+
+.dash-hero-btn:hover {
+  background: rgba(255, 255, 255, 0.24);
+  transform: translateY(-1px);
+}
+
+/* ---------- Indicadores ---------- */
+#dashboardGenericView .dash-stats {
+  margin-bottom: var(--dash-gap);
+}
+
+#dashboardGenericView .dash-stat {
+  position: relative;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  border: 1px solid var(--color-border);
+  border-left: 1px solid var(--color-border);
+  cursor: default;
+  transition: transform var(--transition), box-shadow var(--transition), border-color var(--transition);
+  animation: dash-up 0.5s cubic-bezier(.2, .7, .2, 1) both;
+  animation-delay: calc(var(--i, 0) * 60ms + 100ms);
+}
+
+#dashboardGenericView button.dash-stat { cursor: pointer; }
+
+#dashboardGenericView button.dash-stat:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 26px rgba(31, 60, 55, 0.12);
+  border-color: var(--tone);
+}
+
+.dash-stat .stat-card-icon {
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--tone) 14%, white);
+  color: var(--tone);
+  transition: transform var(--transition);
+}
+
+#dashboardGenericView button.dash-stat:hover .stat-card-icon {
+  transform: scale(1.08) rotate(-4deg);
+}
+
+.dash-stat-go {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  font-size: 1.1rem;
+  color: var(--color-text-muted);
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity var(--transition), transform var(--transition);
+}
+
+#dashboardGenericView button.dash-stat:hover .dash-stat-go {
+  opacity: 1;
+  transform: translateX(0);
+  color: var(--tone);
+}
+
+.dash-stat.tone-teal   { --tone: #1f7a6c; }
+.dash-stat.tone-green  { --tone: #16a34a; }
+.dash-stat.tone-violet { --tone: #7c3aed; }
+.dash-stat.tone-blue   { --tone: #2563eb; }
+.dash-stat.tone-sky    { --tone: #0891b2; }
+.dash-stat.tone-red    { --tone: #dc2626; }
+.dash-stat.tone-amber  { --tone: #d97706; }
+
+/* Indicador con algo pendiente: franja de color arriba */
+.dash-stat.is-alert::before {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: -1px;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--tone);
+}
+
+/* ---------- Filas ---------- */
+.dash-row {
+  display: grid;
+  gap: var(--dash-gap);
+  margin-bottom: var(--dash-gap);
+}
+
+.dash-row-a { grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); }
+.dash-row-b { grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); }
+.dash-row-c { grid-template-columns: minmax(260px, 1fr) minmax(0, 2fr); }
+
+#dashboardGenericView .card {
+  animation: dash-up 0.6s cubic-bezier(.2, .7, .2, 1) both;
+  animation-delay: 0.25s;
+}
+
+#dashboardGenericView .availability-panel { margin-top: 0; }
+
+.dash-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dash-gap);
+  min-width: 0;
+}
+
+.dash-side > .card { flex: 1; }
+
+/* ---------- Tendencia ---------- */
+.dash-trend-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.dash-trend-head .dashboard-panel-header { margin-bottom: 0; }
+
+.dash-trend-total {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+  margin-top: 2px;
+}
+
+.dash-segmented {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+}
+
+.dash-segmented button {
+  border: none;
+  background: transparent;
+  padding: 6px 13px;
+  border-radius: var(--radius-pill);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  transition: background var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.dash-segmented button:hover { color: var(--color-text); }
+
+.dash-segmented button.active {
+  background: #fff;
+  color: var(--color-sidebar-bg);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+}
+
+.dash-chart {
+  position: relative;
+  min-height: 220px;
+  transition: opacity var(--transition);
+}
+
+.dash-chart.is-loading { opacity: 0.45; }
+
+.dash-chart-svg { display: block; overflow: visible; }
+
+.dash-chart-grid line { stroke: var(--color-border); stroke-dasharray: 3 4; }
+.dash-chart-grid text,
+.dash-chart-xlabel { fill: var(--color-text-muted); font-size: 11px; font-family: var(--font-family); }
+
+.dash-chart-line {
+  stroke-dasharray: 3000;
+  stroke-dashoffset: 3000;
+  animation: dash-draw 1.2s ease forwards;
+}
+
+.dash-chart-area { animation: dash-fade 1s ease 0.3s both; }
+
+@keyframes dash-draw { to { stroke-dashoffset: 0; } }
+@keyframes dash-fade { from { opacity: 0; } to { opacity: 1; } }
+
+.dash-chart-dot {
+  fill: #fff;
+  stroke: #1f7a6c;
+  stroke-width: 2.5;
+  transition: r 0.15s ease;
+}
+
+.dash-chart-dot.active { r: 6; fill: #1f7a6c; }
+
+.dash-chart-cursor { stroke: rgba(31, 122, 108, 0.35); stroke-width: 1; }
+
+.dash-chart-tip {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: #1f2937;
+  color: #fff;
+  font-size: 0.78rem;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.2);
+}
+
+.dash-chart-tip strong { font-size: 0.95rem; }
+.dash-chart-tip span { display: block; opacity: 0.75; font-size: 0.72rem; }
+
+.dash-chart-empty {
+  position: absolute;
+  inset: 0 0 30px 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  color: var(--color-text-muted);
+  font-size: 0.88rem;
+}
+
+.dash-chart-empty i { font-size: 1.6rem; color: var(--color-primary-light); }
+.dash-chart-empty strong { color: var(--color-text); }
+
+/* ---------- Mapa de rutas ---------- */
+.dash-map-panel { display: flex; flex-direction: column; }
+
+.dash-map-chip {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-tint);
+  color: var(--color-primary-darker);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+#dashboardGenericView .dash-map {
+  flex: 1;
+  height: auto;
+  min-height: 440px;
+  border-radius: 14px;
+  background: #aad3df;
+}
+
+/* ---------- Alertas y proximos viajes ---------- */
+#dashboardGenericView .dash-alert {
+  width: 100%;
+  border: none;
+  font: inherit;
+  text-align: left;
+  align-items: center;
+  cursor: pointer;
+  transition: transform var(--transition-fast), filter var(--transition-fast);
+}
+
+#dashboardGenericView .dash-alert:hover {
+  transform: translateX(3px);
+  filter: brightness(0.97);
+}
+
+#dashboardGenericView .dash-alert .alert-text { flex: 1; }
+#dashboardGenericView .dash-alert .bi-chevron-right { margin-top: 0; opacity: 0.6; }
+
+.dash-trip {
+  display: flex;
+  gap: 12px;
+}
+
+.dash-trip-date {
+  flex-shrink: 0;
+  width: 46px;
+  padding: 5px 0;
+  border-radius: 10px;
+  text-align: center;
+  background: var(--color-primary-tint);
+  color: var(--color-primary-darker);
+  line-height: 1.1;
+}
+
+.dash-trip-date strong { display: block; font-size: 1.05rem; font-weight: 800; }
+.dash-trip-date span { font-size: 0.7rem; text-transform: uppercase; font-weight: 700; }
+
+.dash-trip-info { flex: 1; min-width: 0; }
+.dash-trip-info .bi { font-size: 0.75rem; }
+
+/* ---------- Animaciones ---------- */
+@keyframes dash-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- Responsivo ---------- */
+@media (max-width: 1100px) {
+  .dash-row-a,
+  .dash-row-b,
+  .dash-row-c { grid-template-columns: 1fr; }
+  #dashboardGenericView .dash-map { min-height: 380px; }
+}
+
+@media (max-width: 600px) {
+  .dash-hero { padding: 20px; }
+  #dashboardGenericView .dash-hero h1 { font-size: 1.5rem; }
+  .dash-hero-actions { width: 100%; }
+  .dash-hero-btn { flex: 1; justify-content: center; }
+  .dash-map-chip { display: none; }
+  #dashboardGenericView .dash-map { min-height: 320px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #dashboardGenericView *,
+  #dashboardGenericView *::before,
+  #dashboardGenericView *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* ---------- Mapa: viajes en ruta ---------- */
+.dash-map-wrap {
+  position: relative;
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.dash-map-wrap .dash-map { flex: 1; }
+
+.dash-map-empty {
+  position: absolute;
+  inset: 0;
+  z-index: 500;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.75);
+  backdrop-filter: blur(2px);
+  color: var(--color-text-muted);
+}
+
+.dash-map-empty i { font-size: 1.8rem; color: var(--color-primary); }
+.dash-map-empty strong { color: var(--color-text); }
+
+.dash-map-chip .dash-live-dot { width: 7px; height: 7px; }
+
+.dash-map-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.dash-map-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 6px 12px 6px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.dash-map-item:hover {
+  border-color: var(--c);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.08);
+}
+
+.dash-map-item-color {
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 22%, transparent);
+}
+
+.dash-map-item-text { min-width: 0; line-height: 1.2; }
+.dash-map-item-text strong { display: block; font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-map-item-text small { font-size: 0.7rem; color: var(--color-text-muted); }
+
+/* Pin de destino */
+.dash-pin span {
+  display: block;
+  font-size: 26px;
+  line-height: 1;
+  color: var(--c);
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+}
+
+.dash-pin span i { -webkit-text-stroke: 1.5px #fff; }
+
+/* Camion del viaje: un poco mas grande y con un halo que late */
+.dash-camion span {
+  width: 30px !important;
+  height: 30px !important;
+  font-size: 15px !important;
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 60%, transparent), 0 3px 8px rgba(0, 0, 0, 0.35) !important;
+  animation: dash-camion-halo 2s ease-out infinite;
+}
+
+@keyframes dash-camion-halo {
+  0%   { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 55%, transparent), 0 3px 8px rgba(0, 0, 0, 0.35); }
+  80%  { box-shadow: 0 0 0 12px color-mix(in srgb, var(--c) 0%, transparent), 0 3px 8px rgba(0, 0, 0, 0.35); }
+  100% { box-shadow: 0 0 0 0 transparent, 0 3px 8px rgba(0, 0, 0, 0.35); }
+}
+
+.dash-popup { display: flex; flex-direction: column; gap: 5px; min-width: 210px; font-family: var(--font-family); }
+.dash-popup strong { font-size: 0.88rem; }
+.dash-popup span { font-size: 0.78rem; color: var(--color-text-muted); }
+.dash-popup small { font-size: 0.72rem; color: var(--color-text-muted); }
+.dash-popup-bar { height: 6px; border-radius: 999px; background: var(--color-border); overflow: hidden; }
+.dash-popup-bar span { display: block; height: 100%; border-radius: inherit; }
+
+.dash-popup-aviso,
+.dash-map-item-aviso { color: #b45309 !important; font-weight: 600; }
