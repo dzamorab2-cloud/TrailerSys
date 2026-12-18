@@ -17,6 +17,18 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.trailersys.backend.carga.Carga;
+import com.trailersys.backend.carga.CargaRepository;
+import com.trailersys.backend.carga.EstadoCarga;
+import com.trailersys.backend.facturacion.EstadoFactura;
+import com.trailersys.backend.facturacion.Factura;
+import com.trailersys.backend.facturacion.FacturaRepository;
+import com.trailersys.backend.facturacion.MetodoPago;
+import com.trailersys.backend.facturacion.Pago;
+import com.trailersys.backend.facturacion.PagoRepository;
+import com.trailersys.backend.mantenimiento.Mantenimiento;
+import com.trailersys.backend.mantenimiento.MantenimientoRepository;
+import com.trailersys.backend.mantenimiento.TipoMantenimiento;
 import com.trailersys.backend.cliente.Cliente;
 import com.trailersys.backend.cliente.ClienteRepository;
 import com.trailersys.backend.cliente.EstadoCliente;
@@ -67,6 +79,18 @@ class DashboardControllerTest {
 
     @Autowired
     private ViajeRepository viajeRepository;
+
+    @Autowired
+    private MantenimientoRepository mantenimientoRepository;
+
+    @Autowired
+    private CargaRepository cargaRepository;
+
+    @Autowired
+    private FacturaRepository facturaRepository;
+
+    @Autowired
+    private PagoRepository pagoRepository;
 
     private String tokenPara(String username, Rol rol) throws Exception {
         if (usuarioRepository.findByUsernameIgnoreCase(username).isEmpty()) {
@@ -274,14 +298,14 @@ class DashboardControllerTest {
     }
 
     @Test
-    void viajesEnRutaNuncaDevuelveMasDeDiez() throws Exception {
+    void viajesEnRutaNuncaPasaDelTope() throws Exception {
         String token = tokenPara("admindashboard9", Rol.ADMINISTRADOR);
         String body = mockMvc.perform(get("/api/dashboard/viajes-en-ruta").param("limite", "500")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        assertThat(objectMapper.readTree(body).size()).isLessThanOrEqualTo(10);
+        assertThat(objectMapper.readTree(body).size()).isLessThanOrEqualTo(DashboardController.MAX_VIAJES_EN_RUTA);
     }
 
     @Test
@@ -296,6 +320,111 @@ class DashboardControllerTest {
         String token = tokenPara("supervisordashboard", Rol.SUPERVISOR);
         mockMvc.perform(get("/api/dashboard/tendencia").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void analiticaDevuelveDoceMesesYCuentaLosDatosNuevos() throws Exception {
+        Vehiculo vehiculo = vehiculoRepository.save(new Vehiculo(
+                "DASH-0005", "Marca", "Modelo", "Tipo", 2020, "Rojo", EstadoVehiculo.DISPONIBLE, 0, 0, null, null));
+        Conductor conductor = conductorRepository.save(new Conductor(
+                "Conductor Dashboard Analitica", "CI-DASH-ANA", "0999999999", null, "LIC-ANA", "Tipo B",
+                LocalDate.now().plusYears(1), EstadoConductor.DISPONIBLE, null, null, null));
+        Cliente cliente = clienteRepository.save(new Cliente(
+                "Cliente Dashboard Analitica", "CI-DASH-ANA", EstadoCliente.ACTIVO, "0999999999", null, "Direccion", null, null));
+
+        String token = tokenPara("admindashboard10", Rol.ADMINISTRADOR);
+        var antes = objectMapper.readTree(mockMvc.perform(get("/api/dashboard/analitica").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+
+        // Una ruta propia con 8 viajes (debe quedar entre las 5 mas frecuentes)
+        // y uno cancelado en la misma ruta, que no debe sumar.
+        for (int i = 0; i < 8; i++) {
+            Viaje v = new Viaje(vehiculo, conductor, cliente, null, "Ana-Origen", "Ana-Destino",
+                    LocalDateTime.now().withHour(10), EstadoViaje.FINALIZADO, null);
+            v.setRutaDistanciaKm(100.0);
+            viajeRepository.save(v);
+        }
+        viajeRepository.save(new Viaje(vehiculo, conductor, cliente, null, "Ana-Origen", "Ana-Destino",
+                LocalDateTime.now().withHour(10), EstadoViaje.CANCELADO, null));
+
+        mantenimientoRepository.save(new Mantenimiento(vehiculo, TipoMantenimiento.PREVENTIVO, LocalDate.now(), 1000, 250.0, null, "Prueba"));
+        mantenimientoRepository.save(new Mantenimiento(vehiculo, TipoMantenimiento.CORRECTIVO, LocalDate.now(), 1000, 750.0, null, "Prueba"));
+
+        cargaRepository.save(new Carga("Carga analitica", cliente, "Tipo-Analitica", 9_999_999, "A", "B", EstadoCarga.ENTREGADA, null));
+        cargaRepository.save(new Carga("Carga cancelada", cliente, "Tipo-Cancelada", 99_999_999, "A", "B", EstadoCarga.CANCELADA, null));
+
+        var json = objectMapper.readTree(mockMvc.perform(get("/api/dashboard/analitica").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+
+        assertThat(json.get("viajesPorEstado").get("finalizados").asLong() - antes.get("viajesPorEstado").get("finalizados").asLong()).isEqualTo(8);
+        assertThat(json.get("viajesPorEstado").get("cancelados").asLong() - antes.get("viajesPorEstado").get("cancelados").asLong()).isEqualTo(1);
+
+        var km = json.get("kmPorMes");
+        assertThat(km).hasSize(12);
+        assertThat(km.get(11).get("km").asDouble() - antes.get("kmPorMes").get(11).get("km").asDouble()).isEqualTo(800.0);
+        assertThat(km.get(11).get("viajes").asLong() - antes.get("kmPorMes").get(11).get("viajes").asLong()).isEqualTo(8);
+
+        var mant = json.get("mantenimientoPorMes");
+        assertThat(mant).hasSize(12);
+        assertThat(mant.get(11).get("preventivo").asDouble() - antes.get("mantenimientoPorMes").get(11).get("preventivo").asDouble()).isEqualTo(250.0);
+        assertThat(mant.get(11).get("correctivo").asDouble() - antes.get("mantenimientoPorMes").get(11).get("correctivo").asDouble()).isEqualTo(750.0);
+
+        var rutas = json.get("rutasFrecuentes");
+        assertThat(rutas.size()).isLessThanOrEqualTo(5);
+        boolean encontrada = false;
+        for (var r : rutas) {
+            if ("Ana-Origen".equals(r.get("origen").asText())) {
+                encontrada = true;
+                assertThat(r.get("viajes").asLong()).isEqualTo(8);
+            }
+        }
+        assertThat(encontrada).isTrue();
+
+        var tipos = json.get("cargaPorTipo");
+        assertThat(tipos.size()).isLessThanOrEqualTo(6);
+        assertThat(tipos.findValuesAsText("tipo")).contains("Tipo-Analitica").doesNotContain("Tipo-Cancelada");
+    }
+
+    @Test
+    void analiticaSumaFacturadoCobradoYPorCobrarSinContarAnuladas() throws Exception {
+        Cliente cliente = clienteRepository.save(new Cliente(
+                "Cliente Dashboard Facturas", "CI-DASH-FAC", EstadoCliente.ACTIVO, "0999999999", null, "Direccion", null, null));
+
+        String token = tokenPara("admindashboard11", Rol.ADMINISTRADOR);
+        var antes = objectMapper.readTree(mockMvc.perform(get("/api/dashboard/analitica").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+
+        Factura factura = new Factura(cliente, LocalDate.now(), LocalDate.now().plusDays(30), new java.math.BigDecimal("15"), null, "test");
+        factura.setSubtotal(new java.math.BigDecimal("869.57"));
+        factura.setIva(new java.math.BigDecimal("130.43"));
+        factura.setTotal(new java.math.BigDecimal("1000.00"));
+        factura.setSaldo(new java.math.BigDecimal("400.00"));
+        factura.setEstado(EstadoFactura.PARCIAL);
+        factura = facturaRepository.save(factura);
+        pagoRepository.save(new Pago(factura, LocalDate.now(), new java.math.BigDecimal("600.00"), MetodoPago.TRANSFERENCIA, null, "test"));
+
+        Factura anulada = new Factura(cliente, LocalDate.now(), LocalDate.now().plusDays(30), new java.math.BigDecimal("15"), null, "test");
+        anulada.setTotal(new java.math.BigDecimal("5000.00"));
+        anulada.setSaldo(new java.math.BigDecimal("5000.00"));
+        anulada.setEstado(EstadoFactura.ANULADA);
+        facturaRepository.save(anulada);
+
+        var json = objectMapper.readTree(mockMvc.perform(get("/api/dashboard/analitica").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+
+        var meses = json.get("facturacionPorMes");
+        var mesesAntes = antes.get("facturacionPorMes");
+        assertThat(meses).hasSize(12);
+        assertThat(meses.get(11).get("facturado").asDouble() - mesesAntes.get(11).get("facturado").asDouble()).isEqualTo(1000.0);
+        assertThat(meses.get(11).get("cobrado").asDouble() - mesesAntes.get(11).get("cobrado").asDouble()).isEqualTo(600.0);
+        assertThat(json.get("porCobrar").asDouble() - antes.get("porCobrar").asDouble()).isEqualTo(400.0);
+    }
+
+    @Test
+    void clienteNoPuedeVerLaAnalitica() throws Exception {
+        String token = tokenPara("clientedashboardana", Rol.CLIENTE);
+        mockMvc.perform(get("/api/dashboard/analitica").header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden());
     }
 
     @Test

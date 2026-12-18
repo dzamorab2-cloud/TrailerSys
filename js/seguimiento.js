@@ -131,37 +131,54 @@
       : "");
   }
 
-  // --- Tarjetas de viajes ---
-  function renderCard(viaje) {
-    const badgeClass = ESTADO_BADGE[viaje.estado] || "badge-neutral";
+  // --- Tarjetas de viajes (mismo estilo que Viajes, ver css/modulos.css) ---
+  const ESTADO_CLASE = { Programado: "programado", "En Curso": "en-curso", Finalizado: "finalizado", Cancelado: "cancelado" };
+
+  function renderCard(viaje, i) {
     const eventos = eventosCache
       .filter((e) => String(e.viajeId) === String(viaje.id))
       .sort((a, b) => (a.fechaHora < b.fechaHora ? 1 : -1));
     const ultimo = eventos[0];
+    const salida = viaje.fechaSalida ? new Date(viaje.fechaSalida) : null;
+    const dia = salida ? salida.toLocaleDateString("es-EC", { day: "2-digit" }) : "—";
+    const mes = salida ? salida.toLocaleDateString("es-EC", { month: "short" }).replace(".", "") : "";
+    let avance = null;
+    if (viaje.estado === "En Curso" && viaje.ruta && viaje.ruta.duracionMin && salida) {
+      avance = Math.max(0, (Date.now() - salida.getTime()) / (viaje.ruta.duracionMin * 60000));
+    }
+    const pct = avance == null ? null : Math.min(100, Math.round(avance * 100));
+    const atrasado = avance != null && avance >= 1;
 
     return `
-      <article class="card item-card">
-        <div class="item-banner">
-          <i class="bi bi-geo-alt"></i>
-          <div class="item-banner-title">
-            <div class="item-title">${escapeHtml(viaje.origen)} → ${escapeHtml(viaje.destino)}</div>
-            <div class="item-subtitle">${escapeHtml(viaje.vehiculoPlaca)} · ${escapeHtml(viaje.conductorNombres)}</div>
+      <article class="card item-card vj-card estado-${ESTADO_CLASE[viaje.estado] || "otro"}" style="--i:${i || 0}">
+        <div class="vj-head">
+          <div class="vj-date" title="Salida"><strong>${escapeHtml(dia)}</strong><span>${escapeHtml(mes)}</span></div>
+          <div class="vj-route">
+            <div class="vj-route-line">${escapeHtml(viaje.origen)} <i class="bi bi-arrow-right"></i> ${escapeHtml(viaje.destino)}</div>
+            <div class="vj-route-sub">${escapeHtml(viaje.vehiculoPlaca)} · ${escapeHtml(viaje.conductorNombres)}</div>
+          </div>
+          <span class="vj-estado">${escapeHtml(viaje.estado)}</span>
+        </div>
+        <div class="vj-body">
+          ${pct != null ? `<div class="vj-progress-row${atrasado ? " is-late" : ""}">
+              <div class="mod-progress${atrasado ? " is-late" : ""}"><span style="width:${pct}%"></span></div>
+              <span>${atrasado ? '<i class="bi bi-exclamation-triangle"></i> Ya debió llegar' : `${pct}%`}</span>
+            </div>` : ""}
+          <div class="sg-last-event">
+            ${ultimo
+              ? `<i class="bi ${TIPO_ICON[ultimo.evento] || "bi-flag"}"></i><div><strong>${escapeHtml(ultimo.evento)}</strong> · ${escapeHtml(ultimo.ubicacion)}<small>${escapeHtml(formatHaceTiempo(ultimo.fechaHora))}</small></div>`
+              : `<i class="bi bi-hourglass"></i><div>Sin eventos registrados todavía.</div>`}
+          </div>
+          <div class="vj-facts">
+            <span><i class="bi bi-list-check"></i>${eventos.length} evento${eventos.length === 1 ? "" : "s"}</span>
+            ${viaje.entregaValidada ? '<span><i class="bi bi-patch-check"></i>Entrega validada</span>' : viaje.entregaConfirmada ? '<span><i class="bi bi-check-circle"></i>Llegada confirmada</span>' : ""}
           </div>
         </div>
-        <div class="item-body">
-          <div class="item-meta">
-            <span class="badge ${badgeClass}">${escapeHtml(viaje.estado)}</span>
-            <span><i class="bi bi-list-check"></i>${eventos.length} evento${eventos.length === 1 ? "" : "s"}</span>
-          </div>
-          ${ultimo
-            ? `<div class="item-route"><i class="bi ${TIPO_ICON[ultimo.evento] || "bi-flag"}"></i><span>${escapeHtml(ultimo.evento)} · ${escapeHtml(ultimo.ubicacion)}</span></div>`
-            : `<p class="item-observations">Sin eventos registrados todavía.</p>`}
-          <div class="item-actions">
-            <button type="button" class="btn btn-ghost btn-block" data-action="detalle" data-id="${viaje.id}">
-              <i class="bi bi-geo-alt"></i>
-              Ver seguimiento
-            </button>
-          </div>
+        <div class="item-actions">
+          <button type="button" class="btn btn-ghost btn-block" data-action="detalle" data-id="${viaje.id}">
+            <i class="bi bi-geo-alt"></i>
+            Ver seguimiento
+          </button>
         </div>
       </article>`;
   }
@@ -250,12 +267,20 @@
     resultsCount.textContent = hayFiltroActivo
       ? `${filtrados.length} viaje${filtrados.length === 1 ? "" : "s"} encontrado${filtrados.length === 1 ? "" : "s"}`
       : `${filtrados.length} de ${totalSinFiltro.toLocaleString("es-EC")} viajes`;
-    grid.innerHTML = filtrados.map((v) => renderCard(v)).join("");
+    grid.innerHTML = filtrados.map((v, i) => renderCard(v, i)).join("");
   }
 
   [inputBuscar, filtroEstado].forEach((el) => {
     el.addEventListener("input", render);
     el.addEventListener("change", render);
+  });
+  const chipsEl = document.getElementById("seguimientoChips");
+  chipsEl.addEventListener("click", (event) => {
+    const b = event.target.closest(".mod-chip[data-estado]");
+    if (!b) return;
+    filtroEstado.value = b.dataset.estado;
+    chipsEl.querySelectorAll(".mod-chip").forEach((c) => c.classList.toggle("active", c === b));
+    render();
   });
 
   grid.addEventListener("click", (event) => {

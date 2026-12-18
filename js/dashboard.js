@@ -254,11 +254,9 @@
   }
   document.querySelectorAll(".dash-segmented button").forEach((b) => b.addEventListener("click", () => cambiarPeriodo(b.dataset.periodo)));
 
+  // Al cambiar el tamano de la ventana se redibujan las graficas (ver mas
+  // abajo, junto a "Analisis de la operacion").
   let temporizadorResize;
-  window.addEventListener("resize", () => {
-    clearTimeout(temporizadorResize);
-    temporizadorResize = setTimeout(() => { if (ultimaTendencia && $("dashboardTendenciaChart").offsetParent) dibujarTendencia(ultimaTendencia); }, 150);
-  });
 
   // ---------- Flota disponible ----------
   // Necesita el desglose por estado (no solo disponibles/total), asi que usa
@@ -494,17 +492,300 @@
     }
   }
 
+  // ---------- Analisis de la operacion (GET /dashboard/analitica) ----------
+  // Indicadores de los ultimos 12 meses y cinco graficas: viajes por estado,
+  // km por mes, costo de mantenimiento por mes, rutas frecuentes y carga por
+  // tipo. Todo en SVG/HTML propio, sin librerias, con el estilo del resto.
+  const COLOR_PREV = "#4f8f52";
+  const COLOR_CORR = "#e0803a";
+  const ESTADOS = [
+    { clave: "finalizados", etiqueta: "Finalizados", color: "#4f8f52" },
+    { clave: "enCurso", etiqueta: "En curso", color: "#2563eb" },
+    { clave: "programados", etiqueta: "Programados", color: "#0ea5e9" },
+    { clave: "cancelados", etiqueta: "Cancelados", color: "#dc2626" },
+  ];
+  let ultimaAnalitica = null;
+
+  // 1.234.567 -> "1,2 M"; 45.300 -> "45,3 mil" (para ejes y totales grandes).
+  function corto(v) {
+    const n = Number(v || 0);
+    if (Math.abs(n) >= 1e6) return `${(n / 1e6).toLocaleString("es-EC", { maximumFractionDigits: 1 })} M`;
+    if (Math.abs(n) >= 1e4) return `${(n / 1e3).toLocaleString("es-EC", { maximumFractionDigits: 1 })} mil`;
+    return n.toLocaleString("es-EC", { maximumFractionDigits: 0 });
+  }
+  const dinero = (v) => `$${Number(v || 0).toLocaleString("es-EC", { maximumFractionDigits: 0 })}`;
+  const dineroCorto = (v) => `$${corto(v)}`;
+
+  function renderKpisAnalitica(d) {
+    const e = d.viajesPorEstado;
+    const cerrados = e.finalizados + e.cancelados;
+    const cumplimiento = cerrados ? (e.finalizados / cerrados) * 100 : 0;
+    const km = d.kmPorMes.reduce((s, p) => s + p.km, 0);
+    const viajes = d.kmPorMes.reduce((s, p) => s + p.viajes, 0);
+    const costo = d.mantenimientoPorMes.reduce((s, p) => s + p.preventivo + p.correctivo, 0);
+    const correctivo = d.mantenimientoPorMes.reduce((s, p) => s + p.correctivo, 0);
+    const facturado = (d.facturacionPorMes || []).reduce((s, p) => s + p.facturado, 0);
+    const cobrado = (d.facturacionPorMes || []).reduce((s, p) => s + p.cobrado, 0);
+    const kpis = [
+      { icono: "bi-check2-circle", tono: "green", valor: `${cumplimiento.toLocaleString("es-EC", { maximumFractionDigits: 1 })}%`, etiqueta: "Viajes cumplidos", detalle: `${num(e.finalizados)} finalizados de ${num(cerrados)} cerrados` },
+      { icono: "bi-signpost-split", tono: "teal", valor: corto(viajes), etiqueta: "Viajes finalizados", detalle: "En los últimos 12 meses" },
+      { icono: "bi-speedometer", tono: "blue", valor: `${corto(km)} km`, etiqueta: "Recorridos", detalle: viajes ? `${num(Math.round(km / viajes))} km por viaje en promedio` : "Sin viajes finalizados" },
+      { icono: "bi-wrench-adjustable", tono: "amber", valor: dineroCorto(costo), etiqueta: "Costo de mantenimiento", detalle: costo ? `${Math.round((correctivo / costo) * 100)}% fue correctivo` : "Sin registros" },
+      { icono: "bi-receipt", tono: "teal", valor: dineroCorto(facturado), etiqueta: "Facturado", detalle: facturado ? `${Math.round((cobrado / facturado) * 100)}% ya cobrado` : "Aún no hay facturas" },
+      { icono: "bi-cash-coin", tono: "violet", valor: km ? `$${(costo / km).toLocaleString("es-EC", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "—", etiqueta: "Mantenimiento por km", detalle: "Costo de mantenimiento ÷ km recorridos" },
+    ];
+    $("dashAnaliticaKpis").innerHTML = kpis.map((k, i) => `
+      <div class="dash-kpi tone-${k.tono}" style="--i:${i}">
+        <div class="stat-card-icon"><i class="bi ${k.icono}"></i></div>
+        <div class="dash-kpi-body"><strong>${esc(k.valor)}</strong><span>${esc(k.etiqueta)}</span><small>${esc(k.detalle)}</small></div>
+      </div>`).join("");
+  }
+
+  // Dona de viajes por estado; el centro muestra el total.
+  function renderEstados(e) {
+    const cont = $("dashEstadosChart");
+    const datos = ESTADOS.map((s) => ({ ...s, valor: e[s.clave] || 0 }));
+    const total = datos.reduce((s, x) => s + x.valor, 0);
+    if (!total) { cont.innerHTML = '<div class="dashboard-empty">Aún no hay viajes registrados.</div>'; return; }
+    const r = 70, grosor = 22, c = 2 * Math.PI * r;
+    let acumulado = 0;
+    const arcos = datos.filter((x) => x.valor > 0).map((x) => {
+      // Un minimo visible para estados muy pequenos (ej. 1 programado entre 250 mil).
+      const frac = Math.max(x.valor / total, 0.006);
+      const arco = `<circle class="dash-donut-seg" cx="90" cy="90" r="${r}" fill="none" stroke="${x.color}" stroke-width="${grosor}"
+          stroke-dasharray="${(frac * c).toFixed(2)} ${c.toFixed(2)}" stroke-dashoffset="${(-acumulado * c).toFixed(2)}"
+          transform="rotate(-90 90 90)"><title>${esc(x.etiqueta)}: ${num(x.valor)}</title></circle>`;
+      acumulado += frac;
+      return arco;
+    }).join("");
+    cont.innerHTML = `
+      <div class="dash-donut-wrap">
+        <svg viewBox="0 0 180 180" class="dash-donut-svg" role="img" aria-label="Viajes por estado">
+          <circle cx="90" cy="90" r="${r}" fill="none" stroke="var(--color-border)" stroke-width="${grosor}"/>
+          ${arcos}
+          <text x="90" y="86" text-anchor="middle" class="dash-donut-num">${esc(corto(total))}</text>
+          <text x="90" y="106" text-anchor="middle" class="dash-donut-lbl">viajes</text>
+        </svg>
+        <ul class="dash-donut-legend">
+          ${datos.map((x) => `<li><span class="dash-dot" style="--c:${x.color}"></span><span>${esc(x.etiqueta)}</span>
+            <strong>${num(x.valor)}</strong><small>${(x.valor / total * 100).toLocaleString("es-EC", { maximumFractionDigits: x.valor / total < 0.01 && x.valor ? 2 : 1 })}%</small></li>`).join("")}
+        </ul>
+      </div>`;
+  }
+
+  // Barras verticales en SVG con etiqueta al pasar el mouse: apiladas (por
+  // defecto) o una al lado de otra (agrupar: true, cuando las series no se
+  // suman, como facturado y cobrado).
+  // series: [{ clave, color, nombre }]; formato: funcion para los valores.
+  function dibujarBarras(cont, puntos, series, { formato = num, formatoEje = corto, detalle, agrupar = false, vacio } = {}) {
+    const totales = puntos.map((p) => agrupar
+      ? Math.max(0, ...series.map((se) => p[se.clave] || 0))
+      : series.reduce((s, se) => s + (p[se.clave] || 0), 0));
+    if (!totales.some((t) => t > 0)) {
+      cont.innerHTML = vacio || '<div class="dashboard-empty"><i class="bi bi-bar-chart"></i><br>Sin datos en los últimos 12 meses.</div>';
+      return;
+    }
+    const ancho = Math.max(cont.clientWidth, 280);
+    const alto = 220;
+    const m = { top: 14, right: 8, bottom: 28, left: 52 };
+    const w = ancho - m.left - m.right;
+    const h = alto - m.top - m.bottom;
+    const maxY = escalaBonita(Math.max(...totales));
+    const banda = w / puntos.length;
+    const barra = Math.max(6, Math.min(34, banda * 0.62));
+    const y = (v) => m.top + h - (v / maxY) * h;
+    const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => maxY * f);
+    const salto = banda < 44 ? 2 : 1;
+
+    const barras = puntos.map((p, i) => {
+      const x = m.left + i * banda + (banda - barra) / 2;
+      let base = 0;
+      const rects = agrupar ? series.map((se, k) => {
+        const v = p[se.clave] || 0;
+        if (v <= 0) return "";
+        const ancho1 = barra / series.length;
+        return `<rect x="${(x + k * ancho1).toFixed(1)}" y="${y(v).toFixed(1)}" width="${Math.max(2, ancho1 - 2).toFixed(1)}" height="${Math.max(0, y(0) - y(v)).toFixed(1)}" fill="${se.color}" rx="3"/>`;
+      }).join("") : series.map((se, k) => {
+        const v = p[se.clave] || 0;
+        if (v <= 0) return "";
+        const y1 = y(base + v), y0 = y(base);
+        base += v;
+        const arriba = k === series.length - 1 || series.slice(k + 1).every((s2) => !(p[s2.clave] > 0));
+        return `<rect x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${barra.toFixed(1)}" height="${Math.max(0, y0 - y1).toFixed(1)}" fill="${se.color}" rx="${arriba ? 4 : 0}"/>`;
+      }).join("");
+      return `<g class="dash-bar" data-i="${i}" style="--i:${i}">
+          <rect class="dash-bar-hit" x="${(m.left + i * banda).toFixed(1)}" y="${m.top}" width="${banda.toFixed(1)}" height="${h}"/>
+          ${rects}
+        </g>`;
+    }).join("");
+
+    cont.innerHTML = `
+      <svg class="dash-chart-svg" width="${ancho}" height="${alto}" viewBox="0 0 ${ancho} ${alto}">
+        ${ticks.map((t) => `<g class="dash-chart-grid"><line x1="${m.left}" x2="${ancho - m.right}" y1="${y(t)}" y2="${y(t)}"/><text x="${m.left - 8}" y="${y(t) + 4}" text-anchor="end">${esc(formatoEje(t))}</text></g>`).join("")}
+        ${barras}
+        ${puntos.map((p, i) => (puntos.length - 1 - i) % salto === 0
+          ? `<text class="dash-chart-xlabel" x="${m.left + i * banda + banda / 2}" y="${alto - 8}" text-anchor="middle">${esc(p.etiqueta)}</text>` : "").join("")}
+      </svg>
+      <div class="dash-chart-tip" hidden></div>`;
+
+    const tip = cont.querySelector(".dash-chart-tip");
+    cont.querySelectorAll(".dash-bar").forEach((g) => {
+      g.addEventListener("mouseenter", () => {
+        const i = Number(g.dataset.i);
+        const p = puntos[i];
+        const filas = series.length > 1
+          ? series.map((se) => `<span><i class="dash-dot" style="--c:${se.color}"></i> ${esc(se.nombre)}: ${esc(formato(p[se.clave] || 0))}</span>`).join("")
+          : "";
+        tip.innerHTML = `${agrupar ? "" : `<strong>${esc(formato(totales[i]))}</strong>`}${filas}${detalle ? `<span>${esc(detalle(p))}</span>` : ""}<span>${esc(p.etiqueta)}</span>`;
+        tip.hidden = false;
+        tip.style.left = `${Math.min(Math.max(m.left + i * banda + banda / 2, 70), ancho - 70)}px`;
+        tip.style.top = `${y(totales[i]) - 10}px`;
+        g.classList.add("active");
+      });
+      g.addEventListener("mouseleave", () => { tip.hidden = true; g.classList.remove("active"); });
+    });
+  }
+
+  // Barras horizontales en HTML (ranking).
+  function dibujarRanking(cont, filas, { vacio, formato = num, sufijo = "" }) {
+    if (!filas.length) { cont.innerHTML = `<div class="dashboard-empty">${esc(vacio)}</div>`; return; }
+    const max = Math.max(...filas.map((f) => f.valor), 1);
+    cont.innerHTML = filas.map((f, i) => `
+      <div class="dash-hbar" style="--i:${i}" title="${esc(f.titulo || f.etiqueta)}">
+        <div class="dash-hbar-top"><span class="dash-hbar-rank">${i + 1}</span><span class="dash-hbar-label">${f.etiqueta}</span><strong>${esc(formato(f.valor))}${sufijo}</strong></div>
+        <div class="dash-hbar-track"><span style="width:${Math.max(2, (f.valor / max) * 100).toFixed(1)}%"></span></div>
+        ${f.detalle ? `<small>${esc(f.detalle)}</small>` : ""}
+      </div>`).join("");
+  }
+
+  function dibujarAnalitica(d) {
+    renderKpisAnalitica(d);
+    renderEstados(d.viajesPorEstado);
+
+    const km = d.kmPorMes.reduce((s, p) => s + p.km, 0);
+    $("dashKmTotal").textContent = `${num(Math.round(km))} km en 12 meses`;
+    dibujarBarras($("dashKmChart"), d.kmPorMes, [{ clave: "km", color: "#268977", nombre: "Km" }], {
+      formato: (v) => `${num(Math.round(v))} km`,
+      detalle: (p) => `${num(p.viajes)} ${p.viajes === 1 ? "viaje finalizado" : "viajes finalizados"}`,
+    });
+
+    const costo = d.mantenimientoPorMes.reduce((s, p) => s + p.preventivo + p.correctivo, 0);
+    $("dashMantTotal").textContent = `${dinero(costo)} en 12 meses`;
+    dibujarBarras($("dashMantChart"), d.mantenimientoPorMes, [
+      { clave: "preventivo", color: COLOR_PREV, nombre: "Preventivo" },
+      { clave: "correctivo", color: COLOR_CORR, nombre: "Correctivo" },
+    ], { formato: dinero, formatoEje: dineroCorto });
+
+    dibujarFacturacion(d);
+
+    dibujarRanking($("dashRutasChart"), d.rutasFrecuentes.map((r) => ({
+      etiqueta: `${esc(r.origen)} <i class="bi bi-arrow-right"></i> ${esc(r.destino)}`,
+      titulo: `${r.origen} → ${r.destino}`,
+      valor: r.viajes,
+    })), { vacio: "Aún no hay viajes.", sufijo: " viajes" });
+
+    dibujarRanking($("dashCargaChart"), d.cargaPorTipo.map((c) => ({
+      etiqueta: esc(c.tipo),
+      valor: c.pesoKg / 1000,
+      detalle: `${num(c.cargas)} ${c.cargas === 1 ? "carga" : "cargas"}`,
+    })), { vacio: "Aún no hay cargas.", formato: corto, sufijo: " t" });
+  }
+
+  // Facturacion por mes (facturado vs cobrado) y resumen de cobros.
+  function dibujarFacturacion(d) {
+    const meses = d.facturacionPorMes || [];
+    const facturado = meses.reduce((s, p) => s + p.facturado, 0);
+    const cobrado = meses.reduce((s, p) => s + p.cobrado, 0);
+    const porCobrar = d.porCobrar || 0;
+    const puedeIr = Boolean(enlaceModulo("facturacion"));
+    const irFacturacion = puedeIr ? '<button type="button" class="btn btn-ghost" data-goto="facturacion"><i class="bi bi-receipt"></i> Ir a Facturación</button>' : "";
+
+    $("dashFacTotal").textContent = facturado ? `${dinero(facturado)} facturado en 12 meses` : "Últimos 12 meses";
+    dibujarBarras($("dashFacChart"), meses, [
+      { clave: "facturado", color: "#1f7a6c", nombre: "Facturado" },
+      { clave: "cobrado", color: "#8fc493", nombre: "Cobrado" },
+    ], {
+      agrupar: true, formato: dinero, formatoEje: dineroCorto,
+      vacio: `<div class="dash-empty-cta"><i class="bi bi-receipt"></i><strong>Aún no hay facturas emitidas</strong><span>Cuando emitas facturas, aquí verás lo facturado y lo cobrado cada mes.</span>${irFacturacion}</div>`,
+    });
+
+    const cobros = $("dashCobros");
+    if (!facturado && !porCobrar) {
+      cobros.innerHTML = `<div class="dash-empty-cta"><i class="bi bi-wallet2"></i><strong>Sin cobros todavía</strong><span>El saldo por cobrar aparecerá aquí.</span></div>`;
+    } else {
+      const pct = facturado ? Math.min(100, (cobrado / facturado) * 100) : 0;
+      cobros.innerHTML = `
+        <div class="dash-cobro-pct"><strong>${Math.round(pct)}%</strong><span>de lo facturado en 12 meses ya se cobró</span></div>
+        <div class="dash-hbar-track dash-cobro-bar"><span style="width:${pct.toFixed(1)}%"></span></div>
+        <dl class="dash-cobro-list">
+          <div><dt><span class="dash-dot" style="--c:#1f7a6c"></span>Facturado (12 meses)</dt><dd>${dinero(facturado)}</dd></div>
+          <div><dt><span class="dash-dot" style="--c:#8fc493"></span>Cobrado (12 meses)</dt><dd>${dinero(cobrado)}</dd></div>
+          <div class="is-pend"><dt><span class="dash-dot" style="--c:#d97706"></span>Por cobrar hoy</dt><dd>${dinero(porCobrar)}</dd></div>
+        </dl>
+        ${irFacturacion}`;
+    }
+    document.querySelectorAll("#dashboardFacturacionPanel [data-goto], #dashCobros [data-goto]").forEach((b) => b.addEventListener("click", () => irA(b.dataset.goto)));
+  }
+
+  async function renderAnalitica() {
+    try {
+      const d = await trailersysApiRequest("GET", "/dashboard/analitica");
+      ultimaAnalitica = d;
+      dibujarAnalitica(d);
+    } catch (e) {
+      $("dashAnaliticaKpis").innerHTML = `<div class="dashboard-empty">${esc(e.message)}</div>`;
+    }
+  }
+
+  window.addEventListener("resize", () => {
+    clearTimeout(temporizadorResize);
+    temporizadorResize = setTimeout(() => {
+      if (!$("dashKmChart").offsetParent) return;
+      if (ultimaTendencia) dibujarTendencia(ultimaTendencia);
+      if (ultimaAnalitica) dibujarAnalitica(ultimaAnalitica);
+    }, 150);
+  });
+
   function renderTodo() {
     render();
     renderTendencia();
     renderFlotaRing();
     renderMapa();
+    renderAnalitica();
   }
 
-  window.addEventListener("trailersys:data-changed", (e) => { if (e.detail?.resource === "mantenimientos") { render(); renderFlotaRing(); } });
+  window.addEventListener("trailersys:data-changed", (e) => { if (e.detail?.resource === "mantenimientos") { render(); renderFlotaRing(); renderAnalitica(); } });
   // navigation.js activa "dashboard" al cargar la app (y cada vez que se
   // vuelve a el), asi que este evento basta para la primera carga tambien.
   window.addEventListener("trailersys:module-activated", (e) => { if (e.detail?.module === "dashboard") renderTodo(); });
+
+  // --- Operacion de demo (solo Administrador): POST /demo/operacion ---
+  const btnDemo = document.getElementById("btnDemoOperacion");
+  if (btnDemo && session?.role === "administrador") {
+    btnDemo.hidden = false;
+    btnDemo.addEventListener("click", () => {
+      trailersysConfirm({
+        title: "Generar operación de demo",
+        text: "Se crearán 15 viajes En Curso que salieron hoy y 3 Programados para las próximas horas (con sus cargas, usando camiones y conductores disponibles), y se reprogramarán los próximos servicios vencidos. Son datos de prueba y quedan marcados como \"Operación de demo\".",
+        acceptLabel: "Generar",
+        variant: "primary",
+        onAccept: async () => {
+          btnDemo.disabled = true;
+          try {
+            const r = await trailersysApiRequest("POST", "/demo/operacion");
+            trailersysToast(`Listo: ${r.viajesEnCurso} viajes en curso, ${r.viajesProgramados} programados y ${r.serviciosReprogramados.toLocaleString("es-EC")} servicios reprogramados.`);
+            ["viajes", "vehiculos", "mantenimientos"].forEach((resource) =>
+              window.dispatchEvent(new CustomEvent("trailersys:data-changed", { detail: { resource } })));
+            renderTodo();
+          } catch (error) {
+            trailersysToast(error.message || "No se pudo generar la operación de demo.", { type: "error" });
+          } finally {
+            btnDemo.disabled = false;
+          }
+        },
+      });
+    });
+  }
 })();
 
 (function () {

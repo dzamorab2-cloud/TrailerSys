@@ -165,11 +165,48 @@
     fillSelect(filtroMarca, marcas);
   }
 
-  function renderCard(vehiculo, canManage) {
+  // --- Ficha de cada camion ---
+  // Una sola ".badge" por ficha (el estado): las pruebas E2E la leen con
+  // .locator('.badge').toHaveText(...).
+  const ESTADO_CLASE = { Disponible: "disponible", "En Ruta": "en-ruta", Mantenimiento: "mantenimiento", "Fuera de Servicio": "fuera" };
+  let mantenimientoPorVehiculo = new Map();
+
+  function fechaCorta(iso) {
+    if (!iso) return "—";
+    const [a, m, d] = iso.split("-").map(Number);
+    return new Date(a, m - 1, d).toLocaleDateString("es-EC", { day: "numeric", month: "short", year: "numeric" }).replace(".", "");
+  }
+
+  function diasHasta(iso) {
+    const [a, m, d] = iso.split("-").map(Number);
+    const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+    return Math.round((new Date(a, m - 1, d) - hoy) / 86400000);
+  }
+
+  function bloqueServicio(vehiculo) {
+    const info = mantenimientoPorVehiculo.get(vehiculo.id);
+    if (info === undefined) return `<div class="vh-service is-loading"><i class="bi bi-tools"></i><div><span>Próximo servicio</span><strong>Cargando…</strong></div></div>`;
+    if (!info || !info.proximoServicio) {
+      return `<div class="vh-service is-none"><i class="bi bi-tools"></i><div><span>Próximo servicio</span><strong>Sin programar</strong>${info && info.ultimoMantenimiento ? `<small>Último: ${fechaCorta(info.ultimoMantenimiento)}</small>` : "<small>Sin mantenimientos registrados</small>"}</div></div>`;
+    }
+    const dias = diasHasta(info.proximoServicio);
+    const clase = dias < 0 ? "is-late" : dias <= 30 ? "is-soon" : "is-ok";
+    const texto = dias < 0 ? `Vencido hace ${Math.abs(dias).toLocaleString("es-EC")} ${Math.abs(dias) === 1 ? "día" : "días"}`
+      : dias === 0 ? "Es hoy" : `En ${dias.toLocaleString("es-EC")} ${dias === 1 ? "día" : "días"}`;
+    const ultimo = info.ultimoMantenimiento
+      ? `Último: ${fechaCorta(info.ultimoMantenimiento)}${info.ultimoTipo ? ` (${info.ultimoTipo === "PREVENTIVO" ? "preventivo" : "correctivo"})` : ""}`
+      : "";
+    return `<div class="vh-service ${clase}"><i class="bi ${dias < 0 ? "bi-exclamation-octagon" : "bi-tools"}"></i><div><span>Próximo servicio · ${fechaCorta(info.proximoServicio)}</span><strong>${texto}</strong>${ultimo ? `<small>${ultimo}</small>` : ""}</div></div>`;
+  }
+
+  function renderCard(vehiculo, canManage, i) {
     const badgeClass = ESTADO_BADGE[vehiculo.estado] || "badge-neutral";
     const photoContent = vehiculo.foto
       ? `<img src="${escapeHtml(vehiculo.foto)}" alt="Foto de ${escapeHtml(vehiculo.placa)}" />`
       : `<i class="bi bi-truck"></i>`;
+    const km = Number(vehiculo.kilometraje) || 0;
+    // Barra de kilometraje relativa a 500.000 km (vida util tipica de un camion).
+    const kmPct = Math.min(100, (km / 500000) * 100);
 
     const actions = `<div class="vehicle-actions">
           <button type="button" class="icon-btn" data-action="guia" data-id="${vehiculo.id}" title="Ver e imprimir guía del vehículo"><i class="bi bi-file-earmark-text"></i></button>
@@ -183,18 +220,22 @@
         </div>`;
 
     return `
-      <article class="card vehicle-card">
-        <div class="vehicle-photo">${photoContent}</div>
+      <article class="card vehicle-card vh-card estado-${ESTADO_CLASE[vehiculo.estado] || "otro"}" data-id="${vehiculo.id}" style="--i:${i || 0}">
+        <div class="vehicle-photo">${photoContent}<span class="vh-year">${escapeHtml(vehiculo.anio)}</span></div>
         <div class="vehicle-body">
           <div class="vehicle-plate-row">
             <span class="vehicle-plate">${escapeHtml(vehiculo.placa)}</span>
             <span class="badge ${badgeClass}">${escapeHtml(vehiculo.estado)}</span>
           </div>
-          <span class="vehicle-model">${escapeHtml(vehiculo.marca)} ${escapeHtml(vehiculo.modelo)} · ${escapeHtml(vehiculo.anio)}</span>
+          <span class="vehicle-model">${escapeHtml(vehiculo.marca)} ${escapeHtml(vehiculo.modelo)}</span>
+          <div class="vh-km">
+            <div><i class="bi bi-speedometer2"></i><strong>${km.toLocaleString("es-EC")} km</strong><span>recorridos</span></div>
+            <div class="mod-progress"><span style="width:${kmPct.toFixed(1)}%"></span></div>
+          </div>
+          <div class="vh-service-slot" data-servicio="${vehiculo.id}">${bloqueServicio(vehiculo)}</div>
           <div class="vehicle-meta">
             <span><i class="bi bi-truck-front"></i>${escapeHtml(vehiculo.tipo)}</span>
             <span><i class="bi bi-palette"></i>${escapeHtml(vehiculo.color)}</span>
-            <span><i class="bi bi-speedometer2"></i>${Number(vehiculo.kilometraje).toLocaleString("es-EC")} km</span>
             <span><i class="bi bi-box-seam"></i>${formatPesoDoble(vehiculo.capacidad)}</span>
           </div>
           ${vehiculo.observaciones ? `<p class="vehicle-observations">${escapeHtml(vehiculo.observaciones)}</p>` : ""}
@@ -202,6 +243,100 @@
         </div>
       </article>`;
   }
+
+  // Ultimo y proximo mantenimiento de los vehiculos visibles (una sola
+  // peticion por pagina); al llegar se completa cada ficha.
+  async function cargarServicios(vehiculos) {
+    const pendientes = vehiculos.filter((v) => !mantenimientoPorVehiculo.has(v.id));
+    if (pendientes.length) {
+      try {
+        const datos = await trailersysApiRequest("GET", `/vehiculos/mantenimiento?ids=${pendientes.map((v) => v.id).join(",")}`);
+        pendientes.forEach((v) => mantenimientoPorVehiculo.set(v.id, null));
+        datos.forEach((d) => mantenimientoPorVehiculo.set(d.vehiculoId, d));
+      } catch {
+        pendientes.forEach((v) => mantenimientoPorVehiculo.set(v.id, null));
+      }
+    }
+    vehiculos.forEach((v) => {
+      const slot = grid.querySelector(`[data-servicio="${v.id}"]`);
+      if (slot) slot.innerHTML = bloqueServicio(v);
+    });
+  }
+
+  // --- Indicadores (GET /vehiculos/resumen) ---
+  const statsEl = document.getElementById("vehiculoStats");
+  const chipsEl = document.getElementById("vehiculoChips");
+  const heroLive = document.getElementById("vehiculoHeroLive");
+  let ultimoResumen = null;
+
+  function contarHasta(el, destino) {
+    const n = (v) => Number(v || 0).toLocaleString("es-EC");
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || destino <= 0) { el.textContent = n(destino); return; }
+    const inicio = performance.now();
+    const paso = (ahora) => {
+      const t = Math.min(1, (ahora - inicio) / 900);
+      el.textContent = n(Math.round(destino * (1 - Math.pow(1 - t, 3))));
+      if (t < 1) requestAnimationFrame(paso);
+    };
+    requestAnimationFrame(paso);
+  }
+
+  function pintarIndicadores(animar) {
+    const d = ultimoResumen;
+    if (!d) return;
+    const pct = (v) => { if (!d.total) return ""; const p = Math.round((v / d.total) * 100); return v > 0 && p === 0 ? "Menos del 1% de la flota" : `${p}% de la flota`; };
+    const items = [
+      { estado: "", icono: "bi-truck", tono: "teal", valor: d.total, etiqueta: "Toda la flota", extra: `${d.kilometrajePromedio.toLocaleString("es-EC")} km en promedio` },
+      { estado: "Disponible", icono: "bi-check-circle", tono: "green", valor: d.disponibles, etiqueta: "Disponibles", extra: pct(d.disponibles) },
+      { estado: "En Ruta", icono: "bi-signpost-split", tono: "blue", valor: d.enRuta, etiqueta: "En ruta", extra: pct(d.enRuta) },
+      { estado: "Mantenimiento", icono: "bi-tools", tono: "amber", valor: d.mantenimiento, etiqueta: "En mantenimiento", extra: pct(d.mantenimiento) },
+      { estado: "Fuera de Servicio", icono: "bi-x-octagon", tono: "red", valor: d.fueraServicio, etiqueta: "Fuera de servicio" },
+      { estado: null, icono: "bi-exclamation-triangle", tono: d.serviciosVencidos ? "amber" : "gray", valor: d.serviciosVencidos, etiqueta: "Servicio vencido",
+        extra: d.serviciosProximos ? `${d.serviciosProximos.toLocaleString("es-EC")} vencen en 30 días` : "Ninguno vence en 30 días", alerta: d.serviciosVencidos > 0 },
+    ];
+    statsEl.innerHTML = items.map((k, i) => {
+      const tag = k.estado === null ? "div" : "button type=\"button\"";
+      const cierre = k.estado === null ? "div" : "button";
+      return `<${tag} class="mod-stat tone-${k.tono}${k.estado !== null && filtroEstado.value === k.estado ? " active" : ""}"${k.estado !== null ? ` data-estado="${k.estado}"` : ""} style="--i:${i}">
+          <div class="mod-stat-icon"><i class="bi ${k.icono}"></i></div>
+          <div class="mod-stat-body">
+            <span class="mod-stat-value" data-valor="${k.valor}">${animar ? "0" : Number(k.valor).toLocaleString("es-EC")}</span>
+            <span class="mod-stat-label">${k.etiqueta}</span>
+            ${k.extra ? `<span class="mod-stat-extra${k.alerta ? " is-alert" : ""}">${escapeHtml(k.extra)}</span>` : ""}
+          </div>
+        </${cierre}>`;
+    }).join("");
+    if (animar) statsEl.querySelectorAll(".mod-stat-value").forEach((el) => contarHasta(el, Number(el.dataset.valor)));
+    if (d.total) {
+      heroLive.lastElementChild.textContent = `${Math.round((d.disponibles / d.total) * 100)}% de la flota disponible`;
+      heroLive.hidden = false;
+    }
+  }
+
+  async function renderIndicadores() {
+    try {
+      ultimoResumen = await trailersysApiRequest("GET", "/vehiculos/resumen");
+      pintarIndicadores(true);
+    } catch (error) {
+      statsEl.innerHTML = `<div class="dashboard-empty">${escapeHtml(error.message)}</div>`;
+    }
+  }
+
+  function aplicarFiltroEstado(estado) {
+    filtroEstado.value = estado;
+    chipsEl.querySelectorAll(".mod-chip").forEach((c) => c.classList.toggle("active", c.dataset.estado === estado));
+    pintarIndicadores(false);
+    currentPage = 0;
+    render();
+  }
+  statsEl.addEventListener("click", (event) => {
+    const b = event.target.closest(".mod-stat[data-estado]");
+    if (b) aplicarFiltroEstado(b.dataset.estado);
+  });
+  chipsEl.addEventListener("click", (event) => {
+    const b = event.target.closest(".mod-chip[data-estado]");
+    if (b) aplicarFiltroEstado(b.dataset.estado);
+  });
 
   async function showVehiculoGuide(vehiculo) {
     // GET /conductores/por-vehiculo/{id} solo lo permite Administrador/
@@ -293,7 +428,8 @@
       ? totalTexto
       : `${filtrados.length} de ${vehiculos.length} en esta página · ${totalTexto} en total`;
     trailersysRenderPager(resultsCount, pageMeta, (page) => { currentPage = page; render(); });
-    grid.innerHTML = filtrados.map((v) => renderCard(v, canManage)).join("");
+    grid.innerHTML = filtrados.map((v, i) => renderCard(v, canManage, i)).join("");
+    cargarServicios(filtrados);
   }
 
   // --- Modal de alta / edicion ---
@@ -442,7 +578,9 @@
       }
       closeForm();
       trailersysToast(id ? "Vehículo actualizado." : "Vehículo registrado.");
+      mantenimientoPorVehiculo.delete(Number(id));
       await render();
+      renderIndicadores();
     } catch (error) {
       if (/placa/i.test(error.message || "")) {
         setFieldError("fieldVehiculoPlaca", error.message);
@@ -475,6 +613,7 @@
           try {
             await trailersysApiRequest("DELETE", `/vehiculos/${id}`);
             await render();
+            renderIndicadores();
             trailersysToast("Vehículo eliminado.");
           } catch (error) {
             trailersysToast(error.message || "No se pudo eliminar el vehículo.", { type: "error" });
@@ -500,7 +639,12 @@
     if (event.detail?.resource === "mantenimientos") render();
   });
   window.addEventListener("trailersys:module-activated", (event) => {
-    if (event.detail?.module === "vehiculos") render();
+    if (event.detail?.module === "vehiculos") { render(); renderIndicadores(); }
+  });
+  // Un mantenimiento nuevo cambia el proximo servicio: se vuelve a pedir.
+  window.addEventListener("trailersys:data-changed", (event) => {
+    if (event.detail?.resource === "mantenimientos") { mantenimientoPorVehiculo = new Map(); renderIndicadores(); }
   });
   render();
+  renderIndicadores();
 })();

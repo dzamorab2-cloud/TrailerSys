@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="css/reportes.css" />
   <link rel="stylesheet" href="css/ecuador-rutas.css" />
   <link rel="stylesheet" href="css/dashboard.css" />
+  <link rel="stylesheet" href="css/modulos.css" />
   <link rel="stylesheet" href="css/configuracion.css" />
   <link rel="stylesheet" href="css/facturacion.css" />
   <link rel="stylesheet" href="css/admin.css" />
@@ -116,6 +117,7 @@
                 <button type="button" class="dash-hero-btn" data-goto="cargas"><i class="bi bi-box-seam"></i> Cargas</button>
                 <button type="button" class="dash-hero-btn" data-goto="seguimiento"><i class="bi bi-geo-alt"></i> Seguimiento</button>
                 <button type="button" class="dash-hero-btn" data-goto="reportes"><i class="bi bi-bar-chart"></i> Reportes</button>
+                <button type="button" class="dash-hero-btn dash-demo-btn" id="btnDemoOperacion" hidden title="Crea viajes en curso de hoy y reprograma los servicios vencidos (datos de prueba)"><i class="bi bi-magic"></i> Generar operación de demo</button>
               </div>
             </section>
 
@@ -176,6 +178,53 @@
                   </div>
                   <div id="dashboardViajes"></div>
                 </div>
+              </div>
+            </div>
+
+            <!-- Analisis de la operacion (GET /api/dashboard/analitica) -->
+            <div class="dash-section-title" id="dashAnaliticaTitulo">
+              <h2><i class="bi bi-bar-chart-line"></i> Análisis de la operación</h2>
+              <span>Últimos 12 meses</span>
+            </div>
+
+            <div class="dash-row dash-row-kpi" id="dashAnaliticaKpis"></div>
+
+            <div class="dash-row dash-row-d">
+              <div class="dashboard-panel card" id="dashboardEstadosPanel">
+                <div class="dashboard-panel-header"><i class="bi bi-pie-chart"></i><div><h3>Viajes por estado</h3><span class="dash-trend-total">Toda la historia</span></div></div>
+                <div id="dashEstadosChart" class="dash-donut"><div class="dashboard-empty">Cargando…</div></div>
+              </div>
+              <div class="dashboard-panel card" id="dashboardKmPanel">
+                <div class="dashboard-panel-header"><i class="bi bi-speedometer"></i><div><h3>Kilómetros recorridos por mes</h3><span class="dash-trend-total" id="dashKmTotal"></span></div></div>
+                <div id="dashKmChart" class="dash-chart dash-bars"><div class="dashboard-empty">Cargando…</div></div>
+              </div>
+            </div>
+
+            <div class="dash-row dash-row-f">
+              <div class="dashboard-panel card" id="dashboardFacturacionPanel">
+                <div class="dashboard-panel-header"><i class="bi bi-receipt"></i><div><h3>Facturación por mes</h3><span class="dash-trend-total" id="dashFacTotal"></span></div></div>
+                <div class="dash-legend"><span><i style="--c:#1f7a6c"></i>Facturado</span><span><i style="--c:#8fc493"></i>Cobrado</span></div>
+                <div id="dashFacChart" class="dash-chart dash-bars"><div class="dashboard-empty">Cargando…</div></div>
+              </div>
+              <div class="dashboard-panel card" id="dashboardCobrosPanel">
+                <div class="dashboard-panel-header"><i class="bi bi-wallet2"></i><div><h3>Cobros</h3><span class="dash-trend-total">Facturas no anuladas</span></div></div>
+                <div id="dashCobros" class="dash-cobros"><div class="dashboard-empty">Cargando…</div></div>
+              </div>
+            </div>
+
+            <div class="dash-row dash-row-e">
+              <div class="dashboard-panel card" id="dashboardMantCostoPanel">
+                <div class="dashboard-panel-header"><i class="bi bi-wrench-adjustable"></i><div><h3>Costo de mantenimiento por mes</h3><span class="dash-trend-total" id="dashMantTotal"></span></div></div>
+                <div class="dash-legend"><span><i style="--c:#4f8f52"></i>Preventivo</span><span><i style="--c:#e0803a"></i>Correctivo</span></div>
+                <div id="dashMantChart" class="dash-chart dash-bars"><div class="dashboard-empty">Cargando…</div></div>
+              </div>
+              <div class="dashboard-panel card" id="dashboardRutasPanel">
+                <div class="dashboard-panel-header"><i class="bi bi-signpost-2"></i><div><h3>Rutas más frecuentes</h3><span class="dash-trend-total">Viajes no cancelados</span></div></div>
+                <div id="dashRutasChart" class="dash-hbars"><div class="dashboard-empty">Cargando…</div></div>
+              </div>
+              <div class="dashboard-panel card" id="dashboardCargaTipoPanel">
+                <div class="dashboard-panel-header"><i class="bi bi-boxes"></i><div><h3>Carga por tipo</h3><span class="dash-trend-total">Toneladas transportadas</span></div></div>
+                <div id="dashCargaChart" class="dash-hbars"><div class="dashboard-empty">Cargando…</div></div>
               </div>
             </div>
 
@@ -454,31 +503,32 @@
           </div>
         </section>
 
-        <section class="module" id="module-vehiculos" data-module="vehiculos" hidden>
-          <div class="module-header">
-            <div>
+        <section class="module mod-page" id="module-vehiculos" data-module="vehiculos" hidden>
+          <section class="dash-hero mod-hero">
+            <div class="dash-hero-text">
+              <span class="dash-hero-saludo">Flota</span>
               <h1>Vehículos</h1>
-              <p>Flota de la empresa: estado, ficha técnica y fotografía.</p>
+              <p>
+                <span>Estado, kilometraje y próximo mantenimiento de cada camión.</span>
+                <span class="dash-hero-live" id="vehiculoHeroLive" hidden><span class="dash-live-dot"></span><span></span></span>
+              </p>
             </div>
-            <button class="btn btn-primary" id="btnNuevoVehiculo" hidden>
-              <i class="bi bi-plus-lg"></i>
-              Nuevo vehículo
-            </button>
-          </div>
+            <div class="dash-hero-actions">
+              <button class="dash-hero-btn mod-hero-primary" id="btnNuevoVehiculo" hidden>
+                <i class="bi bi-plus-lg"></i>
+                Nuevo vehículo
+              </button>
+            </div>
+          </section>
 
-          <div class="toolbar">
+          <div class="mod-stats" id="vehiculoStats"></div>
+
+          <div class="toolbar mod-toolbar">
             <div class="toolbar-search">
               <i class="bi bi-search"></i>
               <input type="text" id="vehiculoBuscar" placeholder="Buscar por placa, marca o modelo" />
             </div>
             <div class="toolbar-filters">
-              <select id="vehiculoFiltroEstado" class="select-pill">
-                <option value="">Todos los estados</option>
-                <option value="Disponible">Disponible</option>
-                <option value="En Ruta">En Ruta</option>
-                <option value="Mantenimiento">Mantenimiento</option>
-                <option value="Fuera de Servicio">Fuera de Servicio</option>
-              </select>
               <select id="vehiculoFiltroTipo" class="select-pill">
                 <option value="">Todos los tipos</option>
               </select>
@@ -486,7 +536,25 @@
                 <option value="">Todas las marcas</option>
               </select>
             </div>
+            <div class="mod-export" role="group" aria-label="Exportar">
+              <button type="button" class="btn btn-ghost" id="vehiculoExportarExcel" title="Descargar en Excel lo que muestran los filtros (hasta 2.000 filas)"><i class="bi bi-file-earmark-excel"></i> Excel</button>
+              <button type="button" class="btn btn-ghost" id="vehiculoExportarPdf" title="Abrir para imprimir o guardar como PDF (hasta 2.000 filas)"><i class="bi bi-file-earmark-pdf"></i> PDF</button>
+            </div>
           </div>
+          <div class="mod-chips vh-chips" id="vehiculoChips" role="group" aria-label="Filtrar por estado">
+            <button type="button" class="mod-chip active" data-estado="">Todos</button>
+            <button type="button" class="mod-chip" data-estado="Disponible"><span class="mod-chip-dot" style="--c:#16a34a"></span>Disponibles</button>
+            <button type="button" class="mod-chip" data-estado="En Ruta"><span class="mod-chip-dot" style="--c:#2563eb"></span>En ruta</button>
+            <button type="button" class="mod-chip" data-estado="Mantenimiento"><span class="mod-chip-dot" style="--c:#d97706"></span>En mantenimiento</button>
+            <button type="button" class="mod-chip" data-estado="Fuera de Servicio"><span class="mod-chip-dot" style="--c:#dc2626"></span>Fuera de servicio</button>
+          </div>
+          <select id="vehiculoFiltroEstado" class="select-pill" hidden aria-hidden="true" tabindex="-1">
+            <option value="">Todos los estados</option>
+            <option value="Disponible">Disponible</option>
+            <option value="En Ruta">En Ruta</option>
+            <option value="Mantenimiento">Mantenimiento</option>
+            <option value="Fuera de Servicio">Fuera de Servicio</option>
+          </select>
 
           <p class="results-count" id="vehiculoResultsCount"></p>
           <div class="vehicle-grid" id="vehiculoGrid"></div>
@@ -497,36 +565,49 @@
           </div>
         </section>
 
-        <section class="module" id="module-conductores" data-module="conductores" hidden>
-          <div class="module-header">
-            <div>
+        <section class="module mod-page" id="module-conductores" data-module="conductores" hidden>
+          <section class="dash-hero mod-hero">
+            <div class="dash-hero-text">
+              <span class="dash-hero-saludo">Flota</span>
               <h1>Conductores</h1>
-              <p>Datos personales, licencia y asignaciones.</p>
+              <p>
+                <span>Licencias, camión asignado y actividad de cada conductor.</span>
+                <span class="dash-hero-live" id="conductorHeroLive" hidden><span class="dash-live-dot"></span><span></span></span>
+              </p>
             </div>
-            <button class="btn btn-primary" id="btnNuevoConductor" hidden>
-              <i class="bi bi-plus-lg"></i>
-              Nuevo conductor
-            </button>
-          </div>
+            <div class="dash-hero-actions">
+              <button class="dash-hero-btn mod-hero-primary" id="btnNuevoConductor" hidden>
+                <i class="bi bi-plus-lg"></i>
+                Nuevo conductor
+              </button>
+            </div>
+          </section>
 
-          <div class="toolbar">
+          <div class="mod-stats" id="conductorStats"></div>
+
+          <div class="toolbar mod-toolbar">
             <div class="toolbar-search">
               <i class="bi bi-search"></i>
               <input type="text" id="conductorBuscar" placeholder="Buscar por nombre, apellido, identificación o teléfono" />
             </div>
-            <div class="toolbar-filters">
-              <select id="conductorFiltroEstado" class="select-pill">
-                <option value="">Todos los estados</option>
-                <option value="Disponible">Disponible</option>
-                <option value="En Ruta">En Ruta</option>
-                <option value="Descanso">Descanso</option>
-                <option value="Inactivo">Inactivo</option>
-              </select>
-            </div>
           </div>
+          <div class="mod-chips pp-chips" id="conductorChips" role="group" aria-label="Filtrar por estado">
+            <button type="button" class="mod-chip active" data-estado="">Todos</button>
+            <button type="button" class="mod-chip" data-estado="Disponible"><span class="mod-chip-dot" style="--c:#16a34a"></span>Disponibles</button>
+            <button type="button" class="mod-chip" data-estado="En Ruta"><span class="mod-chip-dot" style="--c:#2563eb"></span>En ruta</button>
+            <button type="button" class="mod-chip" data-estado="Descanso"><span class="mod-chip-dot" style="--c:#d97706"></span>En descanso</button>
+            <button type="button" class="mod-chip" data-estado="Inactivo"><span class="mod-chip-dot" style="--c:#64748b"></span>Inactivos</button>
+          </div>
+          <select id="conductorFiltroEstado" class="select-pill" hidden aria-hidden="true" tabindex="-1">
+            <option value="">Todos los estados</option>
+            <option value="Disponible">Disponible</option>
+            <option value="En Ruta">En Ruta</option>
+            <option value="Descanso">Descanso</option>
+            <option value="Inactivo">Inactivo</option>
+          </select>
 
           <p class="results-count" id="conductorResultsCount"></p>
-          <div class="people-grid" id="conductorGrid"></div>
+          <div class="people-grid pp-grid" id="conductorGrid"></div>
           <div class="module-placeholder card" id="conductorEmptyState" hidden>
             <i class="bi bi-person-badge"></i>
             <h3 id="conductorEmptyTitle">Todavía no hay conductores registrados</h3>
@@ -534,34 +615,45 @@
           </div>
         </section>
 
-        <section class="module" id="module-clientes" data-module="clientes" hidden>
-          <div class="module-header">
-            <div>
+        <section class="module mod-page" id="module-clientes" data-module="clientes" hidden>
+          <section class="dash-hero mod-hero">
+            <div class="dash-hero-text">
+              <span class="dash-hero-saludo">Gestión</span>
               <h1>Clientes</h1>
-              <p>Clientes y servicios de transporte asociados.</p>
+              <p>
+                <span>Viajes, facturación y saldo por cobrar de cada cliente.</span>
+                <span class="dash-hero-live" id="clienteHeroLive" hidden><span class="dash-live-dot"></span><span></span></span>
+              </p>
             </div>
-            <button class="btn btn-primary" id="btnNuevoCliente" hidden>
-              <i class="bi bi-plus-lg"></i>
-              Nuevo cliente
-            </button>
-          </div>
+            <div class="dash-hero-actions">
+              <button class="dash-hero-btn mod-hero-primary" id="btnNuevoCliente" hidden>
+                <i class="bi bi-plus-lg"></i>
+                Nuevo cliente
+              </button>
+            </div>
+          </section>
 
-          <div class="toolbar">
+          <div class="mod-stats" id="clienteStats"></div>
+
+          <div class="toolbar mod-toolbar">
             <div class="toolbar-search">
               <i class="bi bi-search"></i>
               <input type="text" id="clienteBuscar" placeholder="Buscar por nombre, identificación o teléfono" />
             </div>
-            <div class="toolbar-filters">
-              <select id="clienteFiltroEstado" class="select-pill">
-                <option value="">Todos los estados</option>
-                <option value="Activo">Activo</option>
-                <option value="Inactivo">Inactivo</option>
-              </select>
-            </div>
           </div>
+          <div class="mod-chips pp-chips" id="clienteChips" role="group" aria-label="Filtrar por estado">
+            <button type="button" class="mod-chip active" data-estado="">Todos</button>
+            <button type="button" class="mod-chip" data-estado="Activo"><span class="mod-chip-dot" style="--c:#16a34a"></span>Activos</button>
+            <button type="button" class="mod-chip" data-estado="Inactivo"><span class="mod-chip-dot" style="--c:#64748b"></span>Inactivos</button>
+          </div>
+          <select id="clienteFiltroEstado" class="select-pill" hidden aria-hidden="true" tabindex="-1">
+            <option value="">Todos los estados</option>
+            <option value="Activo">Activo</option>
+            <option value="Inactivo">Inactivo</option>
+          </select>
 
           <p class="results-count" id="clienteResultsCount"></p>
-          <div class="people-grid" id="clienteGrid"></div>
+          <div class="people-grid pp-grid" id="clienteGrid"></div>
           <div class="module-placeholder card" id="clienteEmptyState" hidden>
             <i class="bi bi-people"></i>
             <h3 id="clienteEmptyTitle">Todavía no hay clientes registrados</h3>
@@ -607,77 +699,161 @@
           </div>
         </section>
 
-        <section class="module" id="module-viajes" data-module="viajes" hidden>
-          <div class="module-header">
-            <div>
+        <section class="module mod-page" id="module-viajes" data-module="viajes" hidden>
+          <section class="dash-hero mod-hero">
+            <div class="dash-hero-text">
+              <span class="dash-hero-saludo">Operación</span>
               <h1>Viajes</h1>
-              <p>Vehículo, conductor, cliente, carga, ruta y fechas.</p>
+              <p>
+                <span>Vehículo, conductor, cliente, carga, ruta y fechas.</span>
+                <span class="dash-hero-live" id="viajeHeroLive" hidden><span class="dash-live-dot"></span><span></span></span>
+              </p>
             </div>
-            <button class="btn btn-primary" id="btnNuevoViaje" hidden>
-              <i class="bi bi-plus-lg"></i>
-              Nuevo viaje
-            </button>
-          </div>
+            <div class="dash-hero-actions">
+              <button class="dash-hero-btn mod-hero-primary" id="btnNuevoViaje" hidden>
+                <i class="bi bi-plus-lg"></i>
+                Nuevo viaje
+              </button>
+            </div>
+          </section>
 
-          <div class="toolbar">
+          <div class="mod-stats" id="viajeStats"></div>
+
+          <div class="toolbar mod-toolbar">
             <div class="toolbar-search">
               <i class="bi bi-search"></i>
               <input type="text" id="viajeBuscar" placeholder="Buscar por origen, destino, vehículo o conductor" />
             </div>
-            <div class="toolbar-filters">
-              <select id="viajeFiltroEstado" class="select-pill">
-                <option value="">Todos los estados</option>
-                <option value="Programado">Programado</option>
-                <option value="En Curso">En Curso</option>
-                <option value="Finalizado">Finalizado</option>
-                <option value="Cancelado">Cancelado</option>
-              </select>
+            <div class="mod-chips" id="viajeChips" role="group" aria-label="Filtrar por estado">
+              <button type="button" class="mod-chip active" data-estado="">Todos</button>
+              <button type="button" class="mod-chip" data-estado="Programado"><span class="mod-chip-dot" style="--c:#0ea5e9"></span>Programados</button>
+              <button type="button" class="mod-chip" data-estado="En Curso"><span class="mod-chip-dot" style="--c:#2563eb"></span>En curso</button>
+              <button type="button" class="mod-chip" data-estado="Finalizado"><span class="mod-chip-dot" style="--c:#16a34a"></span>Finalizados</button>
+              <button type="button" class="mod-chip" data-estado="Cancelado"><span class="mod-chip-dot" style="--c:#dc2626"></span>Cancelados</button>
             </div>
+            <div class="mod-export" role="group" aria-label="Exportar">
+              <button type="button" class="btn btn-ghost" id="viajeExportarExcel" title="Descargar en Excel lo que muestran los filtros (hasta 2.000 filas)"><i class="bi bi-file-earmark-excel"></i> Excel</button>
+              <button type="button" class="btn btn-ghost" id="viajeExportarPdf" title="Abrir para imprimir o guardar como PDF (hasta 2.000 filas)"><i class="bi bi-file-earmark-pdf"></i> PDF</button>
+            </div>
+            <select id="viajeFiltroEstado" class="select-pill" hidden aria-hidden="true" tabindex="-1">
+              <option value="">Todos los estados</option>
+              <option value="Programado">Programado</option>
+              <option value="En Curso">En Curso</option>
+              <option value="Finalizado">Finalizado</option>
+              <option value="Cancelado">Cancelado</option>
+            </select>
           </div>
 
-          <p class="results-count" id="viajeResultsCount"></p>
-          <div class="item-grid" id="viajeGrid"></div>
-          <div class="module-placeholder card" id="viajeEmptyState" hidden>
-            <i class="bi bi-signpost-split"></i>
-            <h3 id="viajeEmptyTitle">Todavía no hay viajes registrados</h3>
-            <p id="viajeEmptyText">Usa "Nuevo viaje" para registrar el primero.</p>
+          <div class="mod-layout">
+            <div class="mod-layout-main">
+              <p class="results-count" id="viajeResultsCount"></p>
+              <div class="item-grid vj-grid" id="viajeGrid"></div>
+              <div class="module-placeholder card" id="viajeEmptyState" hidden>
+                <i class="bi bi-signpost-split"></i>
+                <h3 id="viajeEmptyTitle">Todavía no hay viajes registrados</h3>
+                <p id="viajeEmptyText">Usa "Nuevo viaje" para registrar el primero.</p>
+              </div>
+            </div>
+            <aside class="mod-layout-side">
+              <div class="card mod-map-panel" id="viajeMapaPanel">
+                <div class="dashboard-panel-header">
+                  <i class="bi bi-map"></i>
+                  <div><h3 id="viajeMapaPanelTitulo">Ruta del viaje</h3><span class="dash-trend-total" id="viajeMapaPanelSub">Elige un viaje de la lista</span></div>
+                </div>
+                <div class="mod-map-wrap">
+                  <div class="mod-map" id="viajeMapaLateral"></div>
+                  <div class="mod-map-empty" id="viajeMapaLateralVacio"><i class="bi bi-hand-index"></i><strong>Selecciona un viaje</strong><span>Verás su ruta por carretera y dónde va el camión.</span></div>
+                </div>
+                <div class="mod-map-stats" id="viajeMapaLateralStats"></div>
+              </div>
+            </aside>
           </div>
         </section>
 
-        <section class="module" id="module-seguimiento" data-module="seguimiento" hidden>
-          <div class="module-header">
-            <div>
+        <section class="module mod-page" id="module-seguimiento" data-module="seguimiento" hidden>
+          <section class="dash-hero mod-hero">
+            <div class="dash-hero-text">
+              <span class="dash-hero-saludo">Operación</span>
               <h1>Seguimiento</h1>
-              <p>Estado de vehículos y viajes en curso.</p>
+              <p>
+                <span>Dónde va cada camión y cómo avanza su viaje.</span>
+                <span class="dash-hero-live" id="seguimientoHeroLive" hidden><span class="dash-live-dot"></span><span></span></span>
+              </p>
+            </div>
+          </section>
+
+          <div class="mod-stats" id="seguimientoStats"></div>
+
+          <div class="sg-top">
+            <div class="card mod-map-panel sg-map-panel">
+              <div class="dashboard-panel-header">
+                <i class="bi bi-broadcast"></i>
+                <div><h3>Camiones en ruta</h3><span class="dash-trend-total" id="seguimientoMapaSub">Cargando…</span></div>
+                <span class="dash-map-chip" id="seguimientoMapaChip" hidden><span class="dash-live-dot"></span> En vivo</span>
+              </div>
+              <div class="mod-map-wrap">
+                <div class="mod-map sg-map" id="seguimientoMapaGeneral"></div>
+                <div class="mod-map-empty" id="seguimientoMapaVacio" hidden><i class="bi bi-truck"></i><strong>No hay camiones en ruta ahora mismo</strong></div>
+              </div>
+              <div class="sg-legend">
+                <span><i style="--c:#2563eb"></i>A tiempo</span>
+                <span><i style="--c:#d97706"></i>Ya debió llegar</span>
+                <span><i style="--c:#64748b"></i>Sin posición</span>
+              </div>
+            </div>
+
+            <div class="sg-side">
+              <div class="card sg-fleet">
+                <div class="dashboard-panel-header">
+                  <i class="bi bi-truck"></i>
+                  <div><h3>Avance de cada viaje</h3><span class="dash-trend-total">Clic para ubicarlo en el mapa</span></div>
+                </div>
+                <div class="sg-fleet-tools mod-chips" id="seguimientoFlotaFiltro">
+                  <button type="button" class="mod-chip active" data-f="">Todos</button>
+                  <button type="button" class="mod-chip" data-f="atiempo">A tiempo</button>
+                  <button type="button" class="mod-chip" data-f="atrasado">Atrasados</button>
+                </div>
+                <div class="sg-fleet-list" id="seguimientoFlotaLista"><div class="dashboard-empty">Cargando…</div></div>
+              </div>
+
+              <div class="alerts-panel card" id="alertasPanel">
+                <div class="alerts-panel-header">
+                  <i class="bi bi-bell"></i>
+                  <h3>Alertas operativas</h3>
+                </div>
+                <div id="alertasList"></div>
+              </div>
             </div>
           </div>
 
-          <div class="alerts-panel card" id="alertasPanel">
-            <div class="alerts-panel-header">
-              <i class="bi bi-bell"></i>
-              <h3>Alertas operativas</h3>
-            </div>
-            <div id="alertasList"></div>
+          <div class="dash-section-title sg-section">
+            <h2><i class="bi bi-list-check"></i> Todos los viajes</h2>
+            <span>Eventos, entregas y detalle</span>
           </div>
 
-          <div class="toolbar">
+          <div class="toolbar mod-toolbar">
             <div class="toolbar-search">
               <i class="bi bi-search"></i>
               <input type="text" id="seguimientoBuscar" placeholder="Buscar por origen, destino, vehículo o conductor" />
             </div>
-            <div class="toolbar-filters">
-              <select id="seguimientoFiltroEstado" class="select-pill">
-                <option value="">Todos los estados</option>
-                <option value="Programado">Programado</option>
-                <option value="En Curso">En Curso</option>
-                <option value="Finalizado">Finalizado</option>
-                <option value="Cancelado">Cancelado</option>
-              </select>
+            <div class="mod-chips" id="seguimientoChips" role="group" aria-label="Filtrar por estado">
+              <button type="button" class="mod-chip active" data-estado="">Todos</button>
+              <button type="button" class="mod-chip" data-estado="Programado"><span class="mod-chip-dot" style="--c:#0ea5e9"></span>Programados</button>
+              <button type="button" class="mod-chip" data-estado="En Curso"><span class="mod-chip-dot" style="--c:#2563eb"></span>En curso</button>
+              <button type="button" class="mod-chip" data-estado="Finalizado"><span class="mod-chip-dot" style="--c:#16a34a"></span>Finalizados</button>
+              <button type="button" class="mod-chip" data-estado="Cancelado"><span class="mod-chip-dot" style="--c:#dc2626"></span>Cancelados</button>
             </div>
+            <select id="seguimientoFiltroEstado" class="select-pill" hidden aria-hidden="true" tabindex="-1">
+              <option value="">Todos los estados</option>
+              <option value="Programado">Programado</option>
+              <option value="En Curso">En Curso</option>
+              <option value="Finalizado">Finalizado</option>
+              <option value="Cancelado">Cancelado</option>
+            </select>
           </div>
 
           <p class="results-count" id="seguimientoResultsCount"></p>
-          <div class="item-grid" id="seguimientoGrid"></div>
+          <div class="item-grid vj-grid" id="seguimientoGrid"></div>
           <div class="module-placeholder card" id="seguimientoEmptyState" hidden>
             <i class="bi bi-geo-alt"></i>
             <h3 id="seguimientoEmptyTitle">Todavía no hay viajes para seguir</h3>
@@ -685,21 +861,40 @@
           </div>
         </section>
 
-        <section class="module" id="module-mantenimientos" data-module="mantenimientos" hidden>
-          <div class="module-header">
-            <div>
+        <section class="module mod-page" id="module-mantenimientos" data-module="mantenimientos" hidden>
+          <section class="dash-hero mod-hero">
+            <div class="dash-hero-text">
+              <span class="dash-hero-saludo">Flota</span>
               <h1>Mantenimientos</h1>
-              <p>Preventivos, correctivos e historial por vehículo.</p>
+              <p>
+                <span>Plan preventivo mensual: el sistema calcula el próximo servicio y avisa cuando falten 7 días o esté vencido.</span>
+                <span class="dash-hero-live" id="mantHeroLive" hidden><span class="dash-live-dot"></span><span></span></span>
+              </p>
             </div>
-            <button class="btn btn-primary" id="btnNuevoMantenimiento" hidden>
-              <i class="bi bi-plus-lg"></i>
-              Nuevo mantenimiento
-            </button>
-          </div>
+            <div class="dash-hero-actions">
+              <button class="dash-hero-btn mod-hero-primary" id="btnNuevoMantenimiento" hidden>
+                <i class="bi bi-plus-lg"></i>
+                Nuevo mantenimiento
+              </button>
+            </div>
+          </section>
 
-          <div class="card maintenance-notice">
-            <i class="bi bi-calendar2-check"></i>
-            <div><strong>Plan preventivo mensual</strong><p>Cada tráiler debe recibir mantenimiento preventivo una vez al mes. El sistema calcula la próxima fecha y avisa cuando falten 7 días o esté vencida.</p></div>
+          <div class="mod-stats" id="mantResumenStats"></div>
+
+          <div class="mt-row">
+            <div class="card mt-panel">
+              <div class="mt-panel-head">
+                <div><h3><i class="bi bi-calendar-week"></i> Lo que toca esta semana</h3><p id="mantSemanaSub">Próximos 7 días</p></div>
+              </div>
+              <div id="mantSemana" class="mt-agenda"><div class="dashboard-empty">Cargando…</div></div>
+            </div>
+            <div class="card mt-panel">
+              <div class="mt-panel-head">
+                <div><h3><i class="bi bi-cash-stack"></i> Gasto por mes</h3><p id="mantGastoSub">Últimos 12 meses</p></div>
+                <div class="dash-legend"><span><i class="dash-dot" style="--c:#1f7a6c"></i> Preventivo</span><span><i class="dash-dot" style="--c:#e8833a"></i> Correctivo</span></div>
+              </div>
+              <div id="mantGastoChart" class="dash-chart dash-bars"><div class="dashboard-empty">Cargando…</div></div>
+            </div>
           </div>
 
           <div class="maintenance-tabs" id="maintenanceTabs">
@@ -787,6 +982,10 @@
           <div class="report-actions">
             <div class="toolbar-filters" id="reportFilters"></div>
             <div class="report-buttons">
+              <button type="button" class="btn btn-ghost" id="btnExportarExcel" disabled>
+                <i class="bi bi-file-earmark-excel"></i>
+                Exportar Excel
+              </button>
               <button type="button" class="btn btn-ghost" id="btnExportarCsv">
                 <i class="bi bi-filetype-csv"></i>
                 Exportar CSV
@@ -843,12 +1042,41 @@
           <div class="module-placeholder card" id="reclamosEmpty" hidden><i class="bi bi-check-circle"></i><h3>No hay reclamos</h3><p>Las entregas con novedades aparecerán aquí.</p></div>
         </section>
 
-        <section class="module" id="module-facturacion" data-module="facturacion" hidden>
-          <div class="module-header">
-            <div><h1>Facturación y cobros</h1><p>Factura los viajes finalizados, registra abonos y controla la cartera.</p></div>
-            <button class="btn btn-primary" id="btnNuevaFactura" hidden><i class="bi bi-plus-lg"></i>Nueva factura</button>
+        <section class="module mod-page" id="module-facturacion" data-module="facturacion" hidden>
+          <section class="dash-hero mod-hero">
+            <div class="dash-hero-text">
+              <span class="dash-hero-saludo">Gestión</span>
+              <h1>Facturación y cobros</h1>
+              <p>
+                <span>Factura los viajes finalizados, registra abonos y controla la cartera.</span>
+                <span class="dash-hero-live" id="facHeroLive" hidden><span class="dash-live-dot"></span><span></span></span>
+              </p>
+            </div>
+            <div class="dash-hero-actions">
+              <button class="dash-hero-btn mod-hero-primary" id="btnNuevaFactura" hidden><i class="bi bi-plus-lg"></i>Nueva factura</button>
+            </div>
+          </section>
+          <div class="mod-stats facturacion-stats" id="facturacionStats"></div>
+
+          <div class="mt-row fc-row">
+            <div class="card mt-panel">
+              <div class="mt-panel-head">
+                <div><h3><i class="bi bi-hourglass-split"></i> Antigüedad de la cartera</h3><p>Saldo pendiente según días de atraso</p></div>
+              </div>
+              <div id="facAntiguedad" class="fc-aging"><div class="dashboard-empty">Cargando…</div></div>
+              <h4 class="fc-subtitle">Clientes que más deben</h4>
+              <div id="facDeudores" class="fc-debtors"></div>
+            </div>
+            <div class="card mt-panel">
+              <div class="mt-panel-head">
+                <div><h3><i class="bi bi-graph-up-arrow"></i> Facturado vs. cobrado</h3><p>Últimos 6 meses</p></div>
+                <div class="dash-legend"><span><i class="dash-dot" style="--c:#1f7a6c"></i> Facturado</span><span><i class="dash-dot" style="--c:#7cc4b0"></i> Cobrado</span></div>
+              </div>
+              <div id="facMesChart" class="dash-chart dash-bars"><div class="dashboard-empty">Cargando…</div></div>
+              <div id="facSinFacturar"></div>
+            </div>
           </div>
-          <div class="stats-row facturacion-stats" id="facturacionStats"></div>
+
           <div class="toolbar">
             <div class="toolbar-search"><i class="bi bi-search"></i><input id="facturasBuscar" type="search" placeholder="Buscar por número o cliente" /></div>
             <div class="toolbar-filters">
@@ -2340,6 +2568,8 @@
   <script src="js/api-client.js"></script>
   <script src="js/ui-helpers.js"></script>
   <script src="js/ecuador-locations.js"></script>
+  <script src="js/modulo-ui.js"></script>
+  <script src="js/exportar.js"></script>
   <script src="js/vehiculos.js"></script>
   <script src="js/conductores.js"></script>
   <script src="js/clientes.js"></script>
@@ -2349,8 +2579,11 @@
   <script src="js/map-service.js"></script>
   <script src="js/viajes.js"></script>
   <script src="js/mantenimientos.js"></script>
+  <script src="js/mantenimiento-resumen.js"></script>
   <script src="js/seguimiento.js"></script>
+  <script src="js/seguimiento-flota.js"></script>
   <script src="js/reportes.js"></script>
+  <script src="js/exportar-modulos.js"></script>
   <script src="js/guias.js"></script>
   <script src="js/reclamos.js"></script>
   <script src="js/dashboard.js"></script>

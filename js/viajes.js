@@ -225,14 +225,32 @@
   }
 
   // --- Tarjetas ---
-  function renderCard(viaje, canManage) {
-    const badgeClass = ESTADO_BADGE[viaje.estado] || "badge-neutral";
+  const ESTADO_CLASE = { Programado: "programado", "En Curso": "en-curso", Finalizado: "finalizado", Cancelado: "cancelado" };
+  const ESTADO_COLOR = { Programado: "#0ea5e9", "En Curso": "#2563eb", Finalizado: "#16a34a", Cancelado: "#dc2626" };
+
+  // Avance estimado (0-1) de un viaje En Curso por el tiempo transcurrido
+  // desde la salida frente a la duracion estimada de la ruta; null si no se
+  // puede estimar. Puede pasar de 1: el viaje ya debio llegar.
+  function avanceEstimado(viaje) {
+    if (viaje.estado !== "En Curso" || !viaje.ruta || !viaje.ruta.duracionMin || !viaje.fechaSalida) return null;
+    const salida = new Date(viaje.fechaSalida).getTime();
+    if (Number.isNaN(salida)) return null;
+    return Math.max(0, (Date.now() - salida) / (viaje.ruta.duracionMin * 60000));
+  }
+
+  function renderCard(viaje, canManage, i) {
+    const estadoClase = ESTADO_CLASE[viaje.estado] || "otro";
+    const salida = viaje.fechaSalida ? new Date(viaje.fechaSalida) : null;
+    const dia = salida ? salida.toLocaleDateString("es-EC", { day: "2-digit" }) : "—";
+    const mes = salida ? salida.toLocaleDateString("es-EC", { month: "short" }).replace(".", "") : "";
+    const hora = salida ? salida.toLocaleTimeString("es-EC", { hour: "2-digit", minute: "2-digit" }) : "";
+    const anio = salida && salida.getFullYear() !== new Date().getFullYear() ? ` ${salida.getFullYear()}` : "";
 
     const distanciaLabel = viaje.estado === "Finalizado" ? "recorridos" : "por recorrer";
-    const distanciaText = viaje.ruta ? `${viaje.ruta.distanciaKm.toFixed(1)} km ${distanciaLabel}` : "Ruta no calculada";
-    const duracionText = viaje.ruta ? trailersysFormatDuration(viaje.ruta.duracionMin) : "—";
     const etaDate = eta(viaje);
-    const etaText = etaDate ? trailersysFormatDateTime(etaDate) : "—";
+    const avance = avanceEstimado(viaje);
+    const pct = avance == null ? null : Math.min(100, Math.round(avance * 100));
+    const atrasado = avance != null && avance >= 1;
 
     const gestionActions = canManage
       ? `<button type="button" class="icon-btn" data-action="editar" data-id="${viaje.id}" title="Editar">
@@ -243,50 +261,260 @@
         </button>`
       : "";
 
+    const badges = [
+      viaje.entregaValidada
+        ? `<span class="badge badge-info"><i class="bi bi-patch-check"></i> Validada</span>`
+        : viaje.entregaConfirmada
+          ? `<span class="badge badge-success"><i class="bi bi-check-circle"></i> Entrega confirmada</span>`
+          : "",
+      viaje.entregaConfirmadaCliente
+        ? (viaje.estadoReclamoCliente && viaje.estadoReclamoCliente !== "RESUELTO"
+            ? `<span class="badge badge-warning"><i class="bi bi-exclamation-triangle"></i> Reclamo del cliente</span>`
+            : `<span class="badge badge-success"><i class="bi bi-check-circle-fill"></i> Verificada por el cliente</span>`)
+        : "",
+    ].join("");
+
     return `
-      <article class="card item-card">
-        <div class="item-banner">
-          <i class="bi bi-signpost-split"></i>
-          <div class="item-banner-title">
-            <div class="item-title">${escapeHtml(viaje.origen)} → ${escapeHtml(viaje.destino)}</div>
-            <div class="item-subtitle">${escapeHtml(viaje.vehiculoPlaca)} · ${escapeHtml(viaje.conductorNombres)}</div>
+      <article class="card item-card vj-card estado-${estadoClase}${String(viaje.id) === String(viajeSeleccionadoId) ? " is-selected" : ""}" data-id="${viaje.id}" style="--i:${i || 0}" tabindex="0" aria-label="Viaje ${escapeHtml(viaje.origen)} a ${escapeHtml(viaje.destino)}">
+        <div class="vj-head">
+          <div class="vj-date" title="Salida"><strong>${escapeHtml(dia)}</strong><span>${escapeHtml(mes)}${escapeHtml(anio)}</span></div>
+          <div class="vj-route">
+            <div class="vj-route-line">${escapeHtml(viaje.origen)} <i class="bi bi-arrow-right"></i> ${escapeHtml(viaje.destino)}</div>
+            <div class="vj-route-sub">Viaje #${viaje.id}${hora ? ` · sale ${escapeHtml(hora)}` : ""}</div>
           </div>
+          <span class="vj-estado">${escapeHtml(viaje.estado)}</span>
         </div>
-        <div class="item-body">
-          <div class="item-meta">
-            <span class="badge ${badgeClass}">${escapeHtml(viaje.estado)}</span>
-            ${viaje.entregaValidada
-              ? `<span class="badge badge-info"><i class="bi bi-patch-check"></i> Validada</span>`
-              : viaje.entregaConfirmada
-                ? `<span class="badge badge-success"><i class="bi bi-check-circle"></i> Entrega confirmada</span>`
-                : ""}
-            ${viaje.entregaConfirmadaCliente
-              ? (viaje.estadoReclamoCliente && viaje.estadoReclamoCliente !== "RESUELTO"
-                  ? `<span class="badge badge-warning"><i class="bi bi-exclamation-triangle"></i> Reclamo del cliente</span>`
-                  : `<span class="badge badge-success"><i class="bi bi-check-circle-fill"></i> Verificada por el cliente</span>`)
-              : ""}
-            <span><i class="bi bi-building"></i>${escapeHtml(viaje.clienteNombre)}</span>
-            ${viaje.cargaDescripcion ? `<span><i class="bi bi-box-seam"></i>${escapeHtml(viaje.cargaDescripcion)}</span>` : ""}
+        <div class="vj-body">
+          <div class="vj-people">
+            <span title="Vehículo"><i class="bi bi-truck"></i><em>${escapeHtml(viaje.vehiculoPlaca)}</em></span>
+            <span title="Conductor"><i class="bi bi-person"></i><em>${escapeHtml(viaje.conductorNombres)}</em></span>
+            <span title="Cliente"><i class="bi bi-building"></i><em>${escapeHtml(viaje.clienteNombre)}</em></span>
+            ${viaje.cargaDescripcion ? `<span title="Carga"><i class="bi bi-box-seam"></i><em>${escapeHtml(viaje.cargaDescripcion)}</em></span>` : ""}
           </div>
-          <div class="item-meta">
-            <span><i class="bi bi-signpost"></i>${distanciaText}</span>
-            <span><i class="bi bi-clock-history"></i>${duracionText}</span>
-            <span><i class="bi bi-flag"></i>ETA ${etaText}</span>
+          <div class="vj-facts">
+            <span><i class="bi bi-signpost"></i>${viaje.ruta ? `${viaje.ruta.distanciaKm.toFixed(0)} km ${distanciaLabel}` : "Ruta no calculada"}</span>
+            ${viaje.ruta ? `<span><i class="bi bi-clock-history"></i>${trailersysFormatDuration(viaje.ruta.duracionMin)}</span>` : ""}
+            ${etaDate && viaje.estado !== "Finalizado" && viaje.estado !== "Cancelado" ? `<span><i class="bi bi-flag"></i>Llega ${trailersysFormatDateTime(etaDate)}</span>` : ""}
           </div>
-          <div class="item-actions">
-            <button type="button" class="icon-btn" data-action="historial" data-id="${viaje.id}" title="Ver historial del viaje">
-              <i class="bi bi-clock-history"></i>
-            </button>
-            <button type="button" class="icon-btn" data-action="guia" data-id="${viaje.id}" title="Ver e imprimir guía">
-              <i class="bi bi-file-earmark-text"></i>
-            </button>
-            <button type="button" class="icon-btn" data-action="mapa" data-id="${viaje.id}" title="Ver mapa de la ruta">
-              <i class="bi bi-map"></i>
-            </button>
-            ${gestionActions}
-          </div>
+          ${pct != null ? `<div class="vj-progress-row${atrasado ? " is-late" : ""}">
+              <div class="mod-progress${atrasado ? " is-late" : ""}"><span style="width:${pct}%"></span></div>
+              <span>${atrasado ? '<i class="bi bi-exclamation-triangle"></i> Ya debió llegar' : `${pct}%`}</span>
+            </div>` : ""}
+          ${badges ? `<div class="vj-badges">${badges}</div>` : ""}
+        </div>
+        <div class="item-actions">
+          <button type="button" class="icon-btn" data-action="historial" data-id="${viaje.id}" title="Ver historial del viaje">
+            <i class="bi bi-clock-history"></i>
+          </button>
+          <button type="button" class="icon-btn" data-action="guia" data-id="${viaje.id}" title="Ver e imprimir guía">
+            <i class="bi bi-file-earmark-text"></i>
+          </button>
+          <button type="button" class="icon-btn" data-action="mapa" data-id="${viaje.id}" title="Ver mapa de la ruta en grande">
+            <i class="bi bi-arrows-fullscreen"></i>
+          </button>
+          ${gestionActions}
         </div>
       </article>`;
+  }
+
+  // --- Indicadores (GET /viajes/resumen) ---
+  const statsEl = document.getElementById("viajeStats");
+  const chipsEl = document.getElementById("viajeChips");
+  const heroLive = document.getElementById("viajeHeroLive");
+  const INDICADORES_VIAJE = [
+    { clave: "total", estado: "", icono: "bi-signpost-split", etiqueta: "Todos los viajes", tono: "teal" },
+    { clave: "programados", estado: "Programado", icono: "bi-calendar2-check", etiqueta: "Programados", tono: "sky",
+      extra: (d) => d.salenHoy ? `${d.salenHoy.toLocaleString("es-EC")} salen hoy` : "" },
+    { clave: "enCurso", estado: "En Curso", icono: "bi-truck", etiqueta: "En curso", tono: "blue",
+      extra: (d) => d.atrasados ? `${d.atrasados.toLocaleString("es-EC")} ya debieron llegar` : "", alerta: (d) => d.atrasados > 0 },
+    { clave: "finalizados", estado: "Finalizado", icono: "bi-check2-circle", etiqueta: "Finalizados", tono: "green",
+      extra: (d) => { const c = d.finalizados + d.cancelados; return c ? `${Math.round((d.finalizados / c) * 100)}% de cumplimiento` : ""; } },
+    { clave: "cancelados", estado: "Cancelado", icono: "bi-x-circle", etiqueta: "Cancelados", tono: "red" },
+  ];
+  let ultimoResumen = null;
+
+  function contarHasta(el, destino) {
+    const n = (v) => Number(v || 0).toLocaleString("es-EC");
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || destino <= 0) { el.textContent = n(destino); return; }
+    const inicio = performance.now();
+    const paso = (ahora) => {
+      const t = Math.min(1, (ahora - inicio) / 900);
+      el.textContent = n(Math.round(destino * (1 - Math.pow(1 - t, 3))));
+      if (t < 1) requestAnimationFrame(paso);
+    };
+    requestAnimationFrame(paso);
+  }
+
+  function pintarIndicadores(animar) {
+    const d = ultimoResumen;
+    if (!d) return;
+    statsEl.innerHTML = INDICADORES_VIAJE.map((ind, i) => {
+      const extra = ind.extra ? ind.extra(d) : "";
+      return `<button type="button" class="mod-stat tone-${ind.tono}${filtroEstado.value === ind.estado ? " active" : ""}" data-estado="${ind.estado}" style="--i:${i}" title="Ver ${ind.etiqueta.toLowerCase()}">
+          <div class="mod-stat-icon"><i class="bi ${ind.icono}"></i></div>
+          <div class="mod-stat-body">
+            <span class="mod-stat-value" data-valor="${d[ind.clave] || 0}">${animar ? "0" : Number(d[ind.clave] || 0).toLocaleString("es-EC")}</span>
+            <span class="mod-stat-label">${ind.etiqueta}</span>
+            ${extra ? `<span class="mod-stat-extra${ind.alerta && ind.alerta(d) ? " is-alert" : ""}">${escapeHtml(extra)}</span>` : ""}
+          </div>
+        </button>`;
+    }).join("");
+    if (animar) statsEl.querySelectorAll(".mod-stat-value").forEach((el) => contarHasta(el, Number(el.dataset.valor)));
+    if (d.enCurso) {
+      heroLive.lastElementChild.textContent = d.enCurso === 1 ? "1 viaje en ruta ahora" : `${d.enCurso.toLocaleString("es-EC")} viajes en ruta ahora`;
+      heroLive.hidden = false;
+    } else {
+      heroLive.hidden = true;
+    }
+  }
+
+  async function renderIndicadores() {
+    try {
+      ultimoResumen = await trailersysApiRequest("GET", "/viajes/resumen");
+      pintarIndicadores(true);
+    } catch (error) {
+      statsEl.innerHTML = `<div class="dashboard-empty">${escapeHtml(error.message)}</div>`;
+    }
+  }
+
+  function aplicarFiltroEstado(estado) {
+    filtroEstado.value = estado;
+    chipsEl.querySelectorAll(".mod-chip").forEach((c) => c.classList.toggle("active", c.dataset.estado === estado));
+    pintarIndicadores(false);
+    currentPage = 0;
+    render();
+  }
+
+  statsEl.addEventListener("click", (event) => {
+    const b = event.target.closest(".mod-stat[data-estado]");
+    if (b) aplicarFiltroEstado(b.dataset.estado);
+  });
+  chipsEl.addEventListener("click", (event) => {
+    const b = event.target.closest(".mod-chip[data-estado]");
+    if (b) aplicarFiltroEstado(b.dataset.estado);
+  });
+
+  // --- Mapa lateral: ruta del viaje seleccionado ---
+  const mapaLateralEl = document.getElementById("viajeMapaLateral");
+  const mapaLateralVacio = document.getElementById("viajeMapaLateralVacio");
+  const mapaLateralTitulo = document.getElementById("viajeMapaPanelTitulo");
+  const mapaLateralSub = document.getElementById("viajeMapaPanelSub");
+  const mapaLateralStats = document.getElementById("viajeMapaLateralStats");
+  const LIMITES_ECUADOR = typeof L !== "undefined" ? L.latLngBounds([-4.4, -81.0], [1.15, -76.6]) : null;
+  let mapaLateral = null;
+  let capaLateral = null;
+  let viajeSeleccionadoId = null;
+  let simulacionHabilitada = null;
+
+  function crearMapaLateral() {
+    if (mapaLateral || typeof L === "undefined") return;
+    mapaLateral = L.map(mapaLateralEl, { scrollWheelZoom: false, zoomSnap: 0.1 });
+    mapaLateral.attributionControl.setPrefix(false);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; colaboradores de OpenStreetMap", maxZoom: 16, className: "mapa-rutas-tiles",
+    }).addTo(mapaLateral);
+    capaLateral = L.layerGroup().addTo(mapaLateral);
+    mapaLateral.fitBounds(LIMITES_ECUADOR, { padding: [12, 12], animate: false });
+    if ("ResizeObserver" in window) {
+      new ResizeObserver(() => { if (mapaLateralEl.offsetParent) mapaLateral.invalidateSize(false); }).observe(mapaLateralEl);
+    }
+  }
+
+  function puntoSobreTrazado(trazado, fraccion) {
+    if (trazado.length < 2) return trazado[0];
+    const tramos = [];
+    let total = 0;
+    for (let k = 1; k < trazado.length; k++) {
+      const d = Math.hypot(trazado[k][0] - trazado[k - 1][0], trazado[k][1] - trazado[k - 1][1]);
+      tramos.push(d); total += d;
+    }
+    let resto = fraccion * total;
+    for (let k = 0; k < tramos.length; k++) {
+      if (resto <= tramos[k] || k === tramos.length - 1) {
+        const f = tramos[k] ? Math.min(1, resto / tramos[k]) : 0;
+        const a = trazado[k], b = trazado[k + 1];
+        return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+      }
+      resto -= tramos[k];
+    }
+    return trazado[trazado.length - 1];
+  }
+
+  function statLateral(etiqueta, valor, ancho) {
+    return `<div class="mod-map-stat${ancho ? " wide" : ""}"><span>${etiqueta}</span><strong>${valor}</strong></div>`;
+  }
+
+  async function seleccionarViaje(viaje, { centrar = true } = {}) {
+    viajeSeleccionadoId = viaje ? viaje.id : null;
+    grid.querySelectorAll(".vj-card").forEach((c) => c.classList.toggle("is-selected", c.dataset.id === String(viajeSeleccionadoId)));
+    crearMapaLateral();
+    if (!viaje) {
+      mapaLateralTitulo.textContent = "Ruta del viaje";
+      mapaLateralSub.textContent = "Elige un viaje de la lista";
+      mapaLateralStats.innerHTML = "";
+      mapaLateralVacio.hidden = false;
+      if (capaLateral) capaLateral.clearLayers();
+      return;
+    }
+    mapaLateralTitulo.textContent = `${viaje.origen} → ${viaje.destino}`;
+    mapaLateralSub.textContent = `Viaje #${viaje.id} · ${viaje.estado} · ${viaje.vehiculoPlaca}`;
+
+    const etaDate = eta(viaje);
+    const avance = avanceEstimado(viaje);
+    mapaLateralStats.innerHTML = [
+      statLateral(viaje.estado === "Finalizado" ? "Distancia recorrida" : "Distancia", viaje.ruta ? `${viaje.ruta.distanciaKm.toFixed(1)} km` : "—"),
+      statLateral("Duración estimada", viaje.ruta ? trailersysFormatDuration(viaje.ruta.duracionMin) : "—"),
+      statLateral("Salida", viaje.fechaSalida ? trailersysFormatDateTime(viaje.fechaSalida) : "—"),
+      statLateral("Llegada estimada", etaDate ? trailersysFormatDateTime(etaDate) : "—"),
+      avance != null
+        ? `<div class="mod-map-stat wide"><span>Avance estimado por tiempo</span><strong>${avance >= 1 ? "Ya debió llegar y sigue En Curso" : `${Math.round(avance * 100)}% del recorrido`}</strong>
+            <div class="mod-progress${avance >= 1 ? " is-late" : ""}"><span style="width:${Math.min(100, Math.round(avance * 100))}%"></span></div></div>`
+        : "",
+    ].join("");
+
+    if (!mapaLateral) return;
+    capaLateral.clearLayers();
+    setTimeout(() => mapaLateral.invalidateSize(false), 30);
+    if (!viaje.ruta || viaje.ruta.origenCoords?.lat == null) {
+      mapaLateralVacio.hidden = false;
+      mapaLateralVacio.innerHTML = `<i class="bi bi-map"></i><strong>Ruta sin calcular</strong><span>Abre el mapa en grande para calcularla.</span>`;
+      mapaLateral.fitBounds(LIMITES_ECUADOR, { padding: [12, 12], animate: false });
+      return;
+    }
+    mapaLateralVacio.hidden = true;
+
+    // Trazado guardado; si falta, la ruta por carretera de OSRM (sin guardar).
+    let trazado = viaje.ruta.path && viaje.ruta.path.length > 1 ? viaje.ruta.path : null;
+    const recta = [[viaje.ruta.origenCoords.lat, viaje.ruta.origenCoords.lng], [viaje.ruta.destinoCoords.lat, viaje.ruta.destinoCoords.lng]];
+    const color = ESTADO_COLOR[viaje.estado] || "#1f7a6c";
+    const dibujar = (puntos, esRecta) => {
+      capaLateral.clearLayers();
+      L.polyline(puntos, { color: "#fff", weight: 8, opacity: 0.9, interactive: false }).addTo(capaLateral);
+      L.polyline(puntos, { color, weight: 4.5, opacity: 0.95, lineJoin: "round", dashArray: esRecta ? "2 8" : viaje.estado === "En Curso" ? "10 8" : null, className: viaje.estado === "En Curso" ? "mapa-ruta" : "", interactive: false }).addTo(capaLateral);
+      L.circleMarker(puntos[0], { radius: 6, color: "#fff", weight: 2, fillColor: color, fillOpacity: 1 })
+        .bindTooltip(`Origen: ${escapeHtml(viaje.origen)}`, { direction: "top" }).addTo(capaLateral);
+      L.marker(puntos[puntos.length - 1], {
+        icon: L.divIcon({ className: "mod-pin", html: `<span style="--c:${color}"><i class="bi bi-geo-alt-fill"></i></span>`, iconSize: [26, 30], iconAnchor: [13, 28] }),
+      }).bindTooltip(`Destino: ${escapeHtml(viaje.destino)}`, { direction: "top", offset: [0, -24] }).addTo(capaLateral);
+      if (avance != null && simulacionHabilitada) {
+        L.marker(puntoSobreTrazado(puntos, Math.min(1, avance)), {
+          zIndexOffset: 1000,
+          icon: L.divIcon({ className: "mapa-camion dash-camion", html: `<span style="--c:${color}"><i class="bi bi-truck-front-fill"></i></span>`, iconSize: [30, 30], iconAnchor: [15, 15] }),
+        }).bindTooltip(`${escapeHtml(viaje.vehiculoPlaca)} · posición estimada`, { direction: "top" }).addTo(capaLateral);
+      }
+      if (centrar) mapaLateral.fitBounds(L.latLngBounds(puntos), { padding: [30, 30], maxZoom: 11, animate: false });
+    };
+    if (simulacionHabilitada === null) {
+      simulacionHabilitada = await trailersysObtenerConfigPublica().then((c) => Boolean(c && c.simulacionHabilitada)).catch(() => false);
+    }
+    dibujar(trazado || recta, !trazado);
+    if (!trazado && typeof trailersysGetRoute === "function") {
+      const ruta = await trailersysGetRoute(viaje.ruta.origenCoords, viaje.ruta.destinoCoords).catch(() => null);
+      if (ruta && ruta.path && ruta.path.length > 1 && String(viajeSeleccionadoId) === String(viaje.id)) {
+        viaje.ruta.path = ruta.path;
+        dibujar(ruta.path, false);
+      }
+    }
   }
 
   async function showViajeGuide(viaje) {
@@ -378,6 +606,7 @@
       emptyState.hidden = false;
       resultsCount.textContent = "";
       trailersysRenderPager(resultsCount, null);
+      seleccionarViaje(null);
       if (viajes.length === 0) {
         emptyTitle.textContent = "Todavía no hay viajes registrados";
         emptyText.textContent = canManage
@@ -394,7 +623,11 @@
     emptyState.hidden = true;
     resultsCount.textContent = `${Number(pageMeta.totalElements).toLocaleString("es-EC")} viaje${pageMeta.totalElements === 1 ? "" : "s"}`;
     trailersysRenderPager(resultsCount, pageMeta, (page) => { currentPage = page; render(); });
-    grid.innerHTML = filtrados.map((v) => renderCard(v, canManage)).join("");
+    grid.innerHTML = filtrados.map((v, i) => renderCard(v, canManage, i)).join("");
+    // Mantiene el viaje elegido si sigue en la pagina; si no, elige el
+    // primero (preferentemente uno En Curso) para que el mapa nunca quede vacio.
+    const sigue = filtrados.find((v) => String(v.id) === String(viajeSeleccionadoId));
+    seleccionarViaje(sigue || filtrados.find((v) => v.estado === "En Curso") || filtrados[0], { centrar: !sigue });
   }
 
   // Origen/Destino son un <select> con las 65 ciudades del catalogo
@@ -612,6 +845,7 @@
       closeForm();
       trailersysToast(id ? "Viaje actualizado." : "Viaje registrado.");
       await render();
+      renderIndicadores();
       if (!id && guardado) {
         guardado.ruta = fromApiRuta(guardado.ruta);
         await showViajeGuide(guardado);
@@ -626,7 +860,12 @@
   // --- Acciones sobre las tarjetas (editar / eliminar / mapa) ---
   grid.addEventListener("click", (event) => {
     const button = event.target.closest("button[data-action]");
-    if (!button) return;
+    if (!button) {
+      const card = event.target.closest(".vj-card");
+      const elegido = card && viajesCache.find((v) => String(v.id) === card.dataset.id);
+      if (elegido) seleccionarViaje(elegido);
+      return;
+    }
     const { action, id } = button.dataset;
     const viaje = viajesCache.find((v) => String(v.id) === id);
     if (!viaje) return;
@@ -648,6 +887,7 @@
           try {
             await trailersysApiRequest("DELETE", `/viajes/${id}`);
             await render();
+            renderIndicadores();
             trailersysToast("Viaje eliminado.");
           } catch (error) {
             trailersysToast(error.message || "No se pudo eliminar el viaje.", { type: "error" });
@@ -663,7 +903,12 @@
     clearTimeout(buscarTimer);
     buscarTimer = setTimeout(() => { currentPage = 0; render(); }, 300);
   });
-  filtroEstado.addEventListener("change", () => { currentPage = 0; render(); });
+  filtroEstado.addEventListener("change", () => aplicarFiltroEstado(filtroEstado.value));
+  grid.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || !event.target.classList.contains("vj-card")) return;
+    const elegido = viajesCache.find((v) => String(v.id) === event.target.dataset.id);
+    if (elegido) seleccionarViaje(elegido);
+  });
 
   // --- Visor de mapa ---
   function renderMapaResumen(viaje) {
@@ -841,4 +1086,10 @@
 
   session = trailersysGetSession();
   render();
+  renderIndicadores();
+  window.addEventListener("trailersys:module-activated", (e) => {
+    if (e.detail?.module !== "viajes") return;
+    renderIndicadores();
+    if (mapaLateral) setTimeout(() => mapaLateral.invalidateSize(false), 60);
+  });
 })();

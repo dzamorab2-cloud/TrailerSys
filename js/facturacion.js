@@ -232,18 +232,70 @@
   const filtroEstado = $("facturasEstado");
 
   async function cargarResumen() {
+    const UI = trailersysModUI;
     try {
       const r = await trailersysApiRequest("GET", "/facturas/resumen");
-      $("facturacionStats").innerHTML = [
-        statCard("bi-wallet2", dinero(r.porCobrar), `Por cobrar · ${r.facturasAbiertas} factura${r.facturasAbiertas === 1 ? "" : "s"}`, "info"),
-        statCard("bi-exclamation-octagon", dinero(r.vencido), `Vencido · ${r.facturasVencidas} factura${r.facturasVencidas === 1 ? "" : "s"}`, Number(r.vencido) > 0 ? "danger" : ""),
-        statCard("bi-receipt", dinero(r.facturadoMes), "Facturado este mes"),
-        statCard("bi-cash-coin", dinero(r.cobradoMes), "Cobrado este mes", "success"),
-      ].join("");
+      const plural = (n) => `${UI.numero(n)} factura${n === 1 ? "" : "s"}`;
+      UI.pintarStats($("facturacionStats"), [
+        { icono: "bi-wallet2", tono: "blue", valor: Number(r.porCobrar), dinero: true, etiqueta: "Por cobrar", extra: plural(r.facturasAbiertas) + " abiertas" },
+        { icono: "bi-exclamation-octagon", tono: Number(r.vencido) > 0 ? "red" : "gray", valor: Number(r.vencido), dinero: true, etiqueta: "Vencido",
+          extra: plural(r.facturasVencidas), alerta: r.facturasVencidas > 0 },
+        { icono: "bi-receipt", tono: "teal", valor: Number(r.facturadoMes), dinero: true, etiqueta: "Facturado este mes" },
+        { icono: "bi-cash-coin", tono: "green", valor: Number(r.cobradoMes), dinero: true, etiqueta: "Cobrado este mes",
+          extra: Number(r.facturadoMes) > 0 ? `${Math.round((Number(r.cobradoMes) / Number(r.facturadoMes)) * 100)}% de lo facturado` : "" },
+      ], { animar: true });
+      const live = $("facHeroLive");
+      live.lastElementChild.textContent = Number(r.porCobrar) > 0 ? `${UI.dinero(r.porCobrar)} por cobrar` : "Cartera al día";
+      live.hidden = false;
     } catch (error) {
       $("facturacionStats").innerHTML = `<div class="dashboard-empty">${esc(error.message)}</div>`;
     }
   }
+
+  // Estado de cobros: antiguedad de la cartera, principales deudores,
+  // facturado vs. cobrado y viajes finalizados sin facturar.
+  let ultimosCobros = null;
+  function dibujarCobros() {
+    const UI = trailersysModUI;
+    const d = ultimosCobros;
+    if (!d) return;
+    const total = d.antiguedad.reduce((s, r) => s + r.saldo, 0);
+    const COLOR = { porVencer: "#16a34a", d30: "#eab308", d60: "#f97316", d90: "#ef4444", mas90: "#991b1b" };
+    $("facAntiguedad").innerHTML = total > 0
+      ? `<div class="fc-aging-bar">${d.antiguedad.filter((r) => r.saldo > 0).map((r) =>
+          `<span style="width:${((r.saldo / total) * 100).toFixed(2)}%;--c:${COLOR[r.clave]}" title="${esc(r.etiqueta)}: ${esc(UI.dinero(r.saldo))}"></span>`).join("")}</div>
+        <div class="fc-aging-list">${d.antiguedad.map((r) => `
+          <div class="fc-aging-item"><i class="dash-dot" style="--c:${COLOR[r.clave]}"></i><span>${esc(r.etiqueta)}</span>
+            <strong>${esc(UI.dinero(r.saldo))}</strong><small>${UI.numero(r.facturas)} fact.</small></div>`).join("")}</div>`
+      : `<div class="dash-empty-cta"><i class="bi bi-check2-circle"></i><strong>No hay saldo pendiente</strong><span>Cuando emitas facturas, aquí verás cuánto está por vencer y cuánto lleva días de atraso.</span></div>`;
+    $("facDeudores").innerHTML = d.principalesDeudores.length
+      ? d.principalesDeudores.map((x, i) => `
+          <div class="dash-hbar" style="--i:${i}">
+            <div class="dash-hbar-top"><span class="dash-hbar-rank">${i + 1}</span><span class="dash-hbar-label">${esc(x.nombre)}</span><strong>${esc(UI.dinero(x.saldo))}</strong></div>
+            <div class="dash-hbar-track"><span style="width:${Math.max(2, (x.saldo / d.principalesDeudores[0].saldo) * 100).toFixed(1)}%"></span></div>
+            <small>${UI.numero(x.facturas)} factura${x.facturas === 1 ? "" : "s"}${x.vencido > 0 ? ` · ${esc(UI.dinero(x.vencido))} vencido` : ""}</small>
+          </div>`).join("")
+      : `<div class="dashboard-empty">Ningún cliente tiene saldo pendiente.</div>`;
+    UI.barras($("facMesChart"), d.porMes, [
+      { clave: "facturado", nombre: "Facturado", color: "#1f7a6c" },
+      { clave: "cobrado", nombre: "Cobrado", color: "#7cc4b0" },
+    ], { agrupar: true, formato: UI.dinero, formatoEje: (v) => `$${UI.corto(v)}`,
+      vacio: `<div class="dash-empty-cta"><i class="bi bi-receipt"></i><strong>Aún no hay facturas emitidas</strong><span>Cuando factures viajes finalizados, verás aquí lo facturado y lo cobrado por mes.</span></div>` });
+    $("facSinFacturar").innerHTML = d.viajesSinFacturar > 0
+      ? `<div class="fc-pending"><i class="bi bi-truck"></i><div><strong>${UI.numero(d.viajesSinFacturar)} viajes finalizados sin facturar</strong><span>Puedes facturarlos con "Nueva factura", eligiendo el cliente.</span></div></div>`
+      : "";
+  }
+
+  async function cargarCobros() {
+    try {
+      ultimosCobros = await trailersysApiRequest("GET", "/facturas/cobros");
+      dibujarCobros();
+    } catch (error) {
+      $("facAntiguedad").innerHTML = `<div class="dashboard-empty">${esc(error.message)}</div>`;
+    }
+  }
+  let redibujo;
+  window.addEventListener("resize", () => { clearTimeout(redibujo); redibujo = setTimeout(() => { if ($("facMesChart")?.offsetParent) dibujarCobros(); }, 150); });
 
   async function cargarFacturas() {
     body.innerHTML = '<tr class="loading-row"><td colspan="8">Cargando facturas…</td></tr>';
@@ -273,7 +325,7 @@
 
   async function cargarModulo() {
     if (!puedeVer) return cargarMisFacturas();
-    await Promise.all([cargarResumen(), cargarFacturas()]);
+    await Promise.all([cargarResumen(), cargarCobros(), cargarFacturas()]);
   }
 
   if (puedeVer) {

@@ -119,15 +119,47 @@
     detalle: (v) => v.estado,
   });
 
-  function renderCard(conductor, canManage) {
+  // --- Ficha de cada conductor ---
+  const UI = trailersysModUI;
+  const ESTADO_CLASE = { Disponible: "disponible", "En Ruta": "en-ruta", Descanso: "descanso", Inactivo: "inactivo" };
+  let actividadPorConductor = new Map();
+
+  function bloqueLicencia(conductor) {
+    if (!conductor.licenciaVencimiento) return "";
+    const dias = UI.diasHasta(conductor.licenciaVencimiento);
+    const clase = dias < 0 ? "is-late" : dias <= 30 ? "is-soon" : "is-ok";
+    const texto = dias < 0 ? `Vencida hace ${UI.numero(-dias)} ${dias === -1 ? "día" : "días"}`
+      : dias === 0 ? "Vence hoy" : `Vence en ${UI.numero(dias)} ${dias === 1 ? "día" : "días"}`;
+    return `<div class="vh-service ${clase}"><i class="bi ${dias < 0 ? "bi-exclamation-octagon" : "bi-card-checklist"}"></i><div>
+        <span>Licencia ${escapeHtml(conductor.licenciaNumero)} · ${/^tipo/i.test(conductor.licenciaCategoria || "") ? "" : "Tipo "}${escapeHtml(conductor.licenciaCategoria)}</span>
+        <strong>${texto}</strong><small>${UI.fechaCorta(conductor.licenciaVencimiento)}</small></div></div>`;
+  }
+
+  function bloqueActividad(conductor) {
+    const a = actividadPorConductor.get(conductor.id);
+    if (a === undefined) return `<div class="pp-activity is-loading">Cargando actividad…</div>`;
+    const viajesMes = a?.viajesMes || 0;
+    const activo = a?.viajeActivo;
+    const actual = activo
+      ? `<div class="pp-current ${activo.estado === "EN_CURSO" ? "is-route" : "is-next"}"><i class="bi ${activo.estado === "EN_CURSO" ? "bi-signpost-split" : "bi-calendar-event"}"></i>
+          <span>${activo.estado === "EN_CURSO" ? "En ruta" : "Programado"}: <strong>${escapeHtml(activo.origen)} → ${escapeHtml(activo.destino)}</strong></span></div>`
+      : "";
+    return `<div class="pp-activity">
+        <div class="pp-kpis">
+          <div><strong>${UI.numero(viajesMes)}</strong><span>viajes este mes</span></div>
+          <div><strong>${UI.numero(a?.kmMes || 0)}</strong><span>km este mes</span></div>
+          <div><strong>${UI.numero(a?.viajesTotal || 0)}</strong><span>viajes en total</span></div>
+        </div>
+        ${actual}
+        <small class="pp-last">${a?.ultimoViaje ? `Último viaje ${UI.hace(a.ultimoViaje)} (${UI.fechaCorta(a.ultimoViaje)})` : "Sin viajes registrados"}</small>
+      </div>`;
+  }
+
+  function renderCard(conductor, canManage, i) {
     const badgeClass = ESTADO_BADGE[conductor.estado] || "badge-neutral";
     const avatarContent = conductor.foto
       ? `<img src="${escapeHtml(conductor.foto)}" alt="Foto de ${escapeHtml(conductor.nombres)}" />`
       : initials(conductor.nombres);
-
-    const licenciaBadge = conductor.licenciaVencida
-      ? `<span class="badge badge-danger"><i class="bi bi-exclamation-triangle"></i> Licencia vencida</span>`
-      : "";
 
     const actions = `<div class="person-actions">
           <button type="button" class="icon-btn" data-action="guia" data-id="${conductor.id}" title="Ver e imprimir guía del conductor"><i class="bi bi-file-earmark-person"></i></button>
@@ -141,27 +173,72 @@
         </div>`;
 
     return `
-      <article class="card person-card">
+      <article class="card person-card pp-card estado-${ESTADO_CLASE[conductor.estado] || "otro"}" data-id="${conductor.id}" style="--i:${i || 0}">
         <div class="person-header">
           <div class="person-avatar">${avatarContent}</div>
           <div class="person-identity">
             <div class="person-name">${escapeHtml(conductor.nombres)}</div>
             <div class="person-id">${escapeHtml(conductor.identificacion)}</div>
           </div>
-        </div>
-        <div class="person-status-row">
           <span class="badge ${badgeClass}">${escapeHtml(conductor.estado)}</span>
-          ${licenciaBadge}
         </div>
+        ${bloqueLicencia(conductor)}
+        <div class="pp-truck ${conductor.vehiculoPlaca ? "" : "is-none"}"><i class="bi bi-truck"></i>${conductor.vehiculoPlaca ? `Camión <strong>${escapeHtml(conductor.vehiculoPlaca)}</strong>` : "Sin camión asignado"}</div>
+        <div class="pp-activity-slot" data-actividad="${conductor.id}">${bloqueActividad(conductor)}</div>
         <div class="person-meta">
           <span><i class="bi bi-telephone"></i>${escapeHtml(conductor.telefono)}</span>
           ${conductor.correo ? `<span><i class="bi bi-envelope"></i>${escapeHtml(conductor.correo)}</span>` : ""}
-          <span><i class="bi bi-card-checklist"></i>${escapeHtml(conductor.licenciaNumero)} · ${escapeHtml(conductor.licenciaCategoria)}</span>
-          <span><i class="bi bi-calendar-x"></i>Vence ${escapeHtml(conductor.licenciaVencimiento)}</span>
-          ${conductor.vehiculoPlaca ? `<span><i class="bi bi-truck"></i>${escapeHtml(conductor.vehiculoPlaca)}</span>` : ""}
         </div>
         ${actions}
       </article>`;
+  }
+
+  async function cargarActividad(conductores) {
+    const pendientes = conductores.filter((c) => !actividadPorConductor.has(c.id));
+    if (pendientes.length) {
+      try {
+        const datos = await trailersysApiRequest("GET", `/conductores/actividad?ids=${pendientes.map((c) => c.id).join(",")}`);
+        pendientes.forEach((c) => actividadPorConductor.set(c.id, null));
+        datos.forEach((d) => actividadPorConductor.set(d.conductorId, d));
+      } catch {
+        pendientes.forEach((c) => actividadPorConductor.set(c.id, null));
+      }
+    }
+    conductores.forEach((c) => {
+      const slot = grid.querySelector(`[data-actividad="${c.id}"]`);
+      if (slot) slot.innerHTML = bloqueActividad(c);
+    });
+  }
+
+  // --- Indicadores (GET /conductores/resumen) ---
+  const statsEl = document.getElementById("conductorStats");
+  const heroLive = document.getElementById("conductorHeroLive");
+  let ultimoResumen = null;
+
+  function pintarIndicadores(animar) {
+    const d = ultimoResumen;
+    if (!d) return;
+    const pct = (v) => (d.total ? `${Math.round((v / d.total) * 100)}% del total` : "");
+    UI.pintarStats(statsEl, [
+      { estado: "", icono: "bi-person-badge", tono: "teal", valor: d.total, etiqueta: "Todos los conductores" },
+      { estado: "Disponible", icono: "bi-person-check", tono: "green", valor: d.disponibles, etiqueta: "Disponibles", extra: pct(d.disponibles) },
+      { estado: "En Ruta", icono: "bi-signpost-split", tono: "blue", valor: d.enRuta, etiqueta: "En ruta ahora" },
+      { estado: "Descanso", icono: "bi-moon-stars", tono: "amber", valor: d.descanso, etiqueta: "En descanso" },
+      { estado: "Inactivo", icono: "bi-person-x", tono: "gray", valor: d.inactivos, etiqueta: "Inactivos" },
+      { estado: null, icono: "bi-exclamation-triangle", tono: d.licenciasVencidas ? "red" : "gray", valor: d.licenciasVencidas, etiqueta: "Licencias vencidas",
+        extra: d.licenciasPorVencer ? `${UI.numero(d.licenciasPorVencer)} vencen en 30 días` : "Ninguna vence en 30 días", alerta: d.licenciasPorVencer > 0 },
+    ], { activo: filtroEstado.value, animar });
+    heroLive.lastElementChild.textContent = `${UI.numero(d.enRuta)} en ruta ahora`;
+    heroLive.hidden = false;
+  }
+
+  async function renderIndicadores() {
+    try {
+      ultimoResumen = await trailersysApiRequest("GET", "/conductores/resumen");
+      pintarIndicadores(true);
+    } catch (error) {
+      statsEl.innerHTML = `<div class="dashboard-empty">${escapeHtml(error.message)}</div>`;
+    }
   }
 
   async function showConductorGuide(conductor) {
@@ -221,7 +298,8 @@
     emptyState.hidden = true;
     resultsCount.textContent = `${Number(pageMeta.totalElements).toLocaleString("es-EC")} conductor${pageMeta.totalElements === 1 ? "" : "es"}`;
     trailersysRenderPager(resultsCount, pageMeta, (page) => { currentPage = page; render(); });
-    grid.innerHTML = filtrados.map((c) => renderCard(c, canManage)).join("");
+    grid.innerHTML = filtrados.map((c, i) => renderCard(c, canManage, i)).join("");
+    cargarActividad(filtrados);
   }
 
   // --- Modal de alta / edicion ---
@@ -351,7 +429,9 @@
       }
       closeForm();
       trailersysToast(id ? "Conductor actualizado." : "Conductor registrado.");
+      actividadPorConductor = new Map();
       await render();
+      renderIndicadores();
     } catch (error) {
       if (/identificaci/i.test(error.message || "")) {
         setFieldError("fieldConductorIdentificacion", error.message);
@@ -386,6 +466,7 @@
           try {
             await trailersysApiRequest("DELETE", `/conductores/${id}`);
             await render();
+            renderIndicadores();
             trailersysToast("Conductor eliminado.");
           } catch (error) {
             trailersysToast(error.message || "No se pudo eliminar el conductor.", { type: "error" });
@@ -401,8 +482,17 @@
     clearTimeout(buscarTimer);
     buscarTimer = setTimeout(() => { currentPage = 0; render(); }, 300);
   });
-  filtroEstado.addEventListener("change", () => { currentPage = 0; render(); });
+  UI.conectarFiltro({
+    stats: statsEl,
+    chips: document.getElementById("conductorChips"),
+    select: filtroEstado,
+    onCambio: () => { currentPage = 0; render(); },
+  });
+  window.addEventListener("trailersys:module-activated", (event) => {
+    if (event.detail?.module === "conductores") { actividadPorConductor = new Map(); render(); renderIndicadores(); }
+  });
 
   session = trailersysGetSession();
   render();
+  renderIndicadores();
 })();

@@ -87,7 +87,29 @@
     return `<div class="tag-list">${tags.map((tag) => `<span class="tag-pill">${escapeHtml(tag)}</span>`).join("")}</div>`;
   }
 
-  function renderCard(cliente, canManage) {
+  // --- Ficha de cada cliente ---
+  const UI = trailersysModUI;
+  let actividadPorCliente = new Map();
+
+  function bloqueActividad(cliente) {
+    const a = actividadPorCliente.get(cliente.id);
+    if (a === undefined) return `<div class="pp-activity is-loading">Cargando actividad…</div>`;
+    const debe = (a?.porCobrar || 0) > 0;
+    return `<div class="pp-activity">
+        <div class="pp-kpis">
+          <div><strong>${UI.numero(a?.viajesTotal || 0)}</strong><span>viajes</span></div>
+          <div class="${a?.viajesActivos ? "is-live" : ""}"><strong>${UI.numero(a?.viajesActivos || 0)}</strong><span>activos ahora</span></div>
+          <div><strong>${UI.numero(a?.viajesMes || 0)}</strong><span>este mes</span></div>
+        </div>
+        <div class="pp-money">
+          <div><span>Facturado</span><strong>${UI.dinero(a?.facturado || 0)}</strong></div>
+          <div class="${debe ? "is-debt" : "is-clear"}"><span>Por cobrar</span><strong>${debe ? UI.dinero(a.porCobrar) : "Al día"}</strong></div>
+        </div>
+        <small class="pp-last">${a?.ultimoViaje ? `Último viaje ${UI.hace(a.ultimoViaje)} (${UI.fechaCorta(a.ultimoViaje)})` : "Sin viajes registrados"}</small>
+      </div>`;
+  }
+
+  function renderCard(cliente, canManage, i) {
     const badgeClass = ESTADO_BADGE[cliente.estado] || "badge-neutral";
 
     const actions = canManage
@@ -102,17 +124,16 @@
       : "";
 
     return `
-      <article class="card person-card">
+      <article class="card person-card pp-card estado-${cliente.estado === "Activo" ? "disponible" : "inactivo"}" data-id="${cliente.id}" style="--i:${i || 0}">
         <div class="person-header">
           <div class="person-avatar">${initials(cliente.nombre)}</div>
           <div class="person-identity">
             <div class="person-name">${escapeHtml(cliente.nombre)}</div>
             <div class="person-id">${escapeHtml(cliente.identificacion)}</div>
           </div>
-        </div>
-        <div class="person-status-row">
           <span class="badge ${badgeClass}">${escapeHtml(cliente.estado)}</span>
         </div>
+        <div class="pp-activity-slot" data-actividad="${cliente.id}">${bloqueActividad(cliente)}</div>
         <div class="person-meta">
           <span><i class="bi bi-telephone"></i>${escapeHtml(cliente.telefono)}</span>
           ${cliente.correo ? `<span><i class="bi bi-envelope"></i>${escapeHtml(cliente.correo)}</span>` : ""}
@@ -121,6 +142,46 @@
         ${serviciosTags(cliente.servicios)}
         ${actions}
       </article>`;
+  }
+
+  async function cargarActividad(clientes) {
+    const pendientes = clientes.filter((c) => !actividadPorCliente.has(c.id));
+    if (pendientes.length) {
+      try {
+        const datos = await trailersysApiRequest("GET", `/clientes/actividad?ids=${pendientes.map((c) => c.id).join(",")}`);
+        pendientes.forEach((c) => actividadPorCliente.set(c.id, null));
+        datos.forEach((d) => actividadPorCliente.set(d.clienteId, d));
+      } catch {
+        pendientes.forEach((c) => actividadPorCliente.set(c.id, null));
+      }
+    }
+    clientes.forEach((c) => {
+      const slot = grid.querySelector(`[data-actividad="${c.id}"]`);
+      if (slot) slot.innerHTML = bloqueActividad(c);
+    });
+  }
+
+  // --- Indicadores (GET /clientes/resumen) ---
+  const statsEl = document.getElementById("clienteStats");
+  const heroLive = document.getElementById("clienteHeroLive");
+
+  async function renderIndicadores() {
+    try {
+      const d = await trailersysApiRequest("GET", "/clientes/resumen");
+      UI.pintarStats(statsEl, [
+        { estado: "", icono: "bi-people", tono: "teal", valor: d.total, etiqueta: "Todos los clientes" },
+        { estado: "Activo", icono: "bi-person-check", tono: "green", valor: d.activos, etiqueta: "Activos" },
+        { estado: "Inactivo", icono: "bi-person-dash", tono: "gray", valor: d.inactivos, etiqueta: "Inactivos" },
+        { estado: null, icono: "bi-signpost-split", tono: "blue", valor: d.conViajesActivos, etiqueta: "Con viajes activos" },
+        { estado: null, icono: "bi-receipt", tono: "teal", valor: d.facturado, etiqueta: "Facturado", dinero: true },
+        { estado: null, icono: "bi-cash-coin", tono: d.porCobrar > 0 ? "amber" : "gray", valor: d.porCobrar, etiqueta: "Por cobrar", dinero: true,
+          extra: d.clientesConDeuda ? `${UI.numero(d.clientesConDeuda)} clientes con saldo` : "Nadie debe", alerta: d.clientesConDeuda > 0 },
+      ], { activo: filtroEstado.value, animar: true });
+      heroLive.lastElementChild.textContent = `${UI.numero(d.conViajesActivos)} con viajes activos`;
+      heroLive.hidden = false;
+    } catch (error) {
+      statsEl.innerHTML = `<div class="dashboard-empty">${escapeHtml(error.message)}</div>`;
+    }
   }
 
   async function render() {
@@ -168,7 +229,8 @@
     emptyState.hidden = true;
     resultsCount.textContent = `${Number(pageMeta.totalElements).toLocaleString("es-EC")} cliente${pageMeta.totalElements === 1 ? "" : "s"}`;
     trailersysRenderPager(resultsCount, pageMeta, (page) => { currentPage = page; render(); });
-    grid.innerHTML = filtrados.map((c) => renderCard(c, canManage)).join("");
+    grid.innerHTML = filtrados.map((c, i) => renderCard(c, canManage, i)).join("");
+    cargarActividad(filtrados);
   }
 
   // --- Modal de alta / edicion ---
@@ -259,7 +321,9 @@
       }
       closeForm();
       trailersysToast(id ? "Cliente actualizado." : "Cliente registrado.");
+      actividadPorCliente = new Map();
       await render();
+      renderIndicadores();
     } catch (error) {
       if (/identificaci/i.test(error.message || "")) {
         setFieldError("fieldClienteIdentificacion", error.message);
@@ -290,6 +354,7 @@
           try {
             await trailersysApiRequest("DELETE", `/clientes/${id}`);
             await render();
+            renderIndicadores();
             trailersysToast("Cliente eliminado.");
           } catch (error) {
             trailersysToast(error.message || "No se pudo eliminar el cliente.", { type: "error" });
@@ -305,8 +370,17 @@
     clearTimeout(buscarTimer);
     buscarTimer = setTimeout(() => { currentPage = 0; render(); }, 300);
   });
-  filtroEstado.addEventListener("change", () => { currentPage = 0; render(); });
+  UI.conectarFiltro({
+    stats: statsEl,
+    chips: document.getElementById("clienteChips"),
+    select: filtroEstado,
+    onCambio: () => { currentPage = 0; render(); },
+  });
+  window.addEventListener("trailersys:module-activated", (event) => {
+    if (event.detail?.module === "clientes") { actividadPorCliente = new Map(); render(); renderIndicadores(); }
+  });
 
   session = trailersysGetSession();
   render();
+  renderIndicadores();
 })();

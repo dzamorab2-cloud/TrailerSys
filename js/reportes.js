@@ -11,6 +11,7 @@
   const printHeader = document.getElementById("reportPrintHeader");
   const scopeNote = document.getElementById("reportScopeNote");
   const btnExportarCsv = document.getElementById("btnExportarCsv");
+  const btnExportarExcel = document.getElementById("btnExportarExcel");
   const btnImprimir = document.getElementById("btnImprimirReporte");
 
   const TAB_LABELS = {
@@ -185,6 +186,7 @@
   function setExportData(headers, rows, filenamePrefix) {
     currentExport = { headers, rows, filenamePrefix };
     btnExportarCsv.disabled = rows.length === 0;
+    btnExportarExcel.disabled = rows.length === 0;
   }
 
   // Dejar claro cuando la tabla (y por lo tanto la impresión/CSV) no
@@ -645,6 +647,27 @@
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
+  });
+
+  // --- Exportar Excel (.xlsx real, ver js/exportar.js) ---
+  // Las celdas que son solo un numero (con o sin decimales) se pasan como
+  // numero para que Excel pueda sumarlas y ordenarlas.
+  function celdaExcel(value) {
+    const str = String(value ?? "").replace(/<[^>]*>/g, "").trim();
+    if (/^-?\d+(\.\d+)?$/.test(str) && str.length < 15) return Number(str);
+    return str;
+  }
+
+  btnExportarExcel.addEventListener("click", () => {
+    const { headers, rows, filenamePrefix } = currentExport;
+    if (!rows.length) return;
+    trailersysExportar.excel({
+      nombre: filenamePrefix,
+      hoja: TAB_LABELS[currentTab],
+      titulo: `Reporte de ${TAB_LABELS[currentTab]} · ${trailersysFormatDateTime(new Date())}`,
+      headers,
+      rows: rows.map((r) => r.map(celdaExcel)),
+    });
   });
 
   // --- Imprimir / PDF ---
