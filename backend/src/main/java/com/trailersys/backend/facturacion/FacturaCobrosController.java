@@ -2,6 +2,7 @@ package com.trailersys.backend.facturacion;
 
 import java.sql.Date;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.TextStyle;
 import java.util.ArrayList;
 import java.util.List;
@@ -110,6 +111,31 @@ public class FacturaCobrosController {
                 """, Long.class);
 
         return new CobrosResponse(antiguedad, deudores, porMes, sinFacturar == null ? 0 : sinFacturar);
+    }
+
+    public record ClientePorFacturar(Long clienteId, String nombre, String identificacion, long viajes, double km,
+            LocalDateTime ultimoViaje) {
+    }
+
+    /**
+     * Clientes con mas viajes Finalizados sin facturar (los primeros 8): la
+     * lista "Facturar ahora" de Facturacion, que abre la factura nueva con el
+     * cliente elegido y sus viajes ya marcados.
+     */
+    @GetMapping("/clientes-por-facturar")
+    public List<ClientePorFacturar> clientesPorFacturar() {
+        return jdbc.query("""
+                SELECT c.id, c.nombre, c.identificacion, count(*) AS n, COALESCE(SUM(v.ruta_distancia_km), 0),
+                       MAX(v.fecha_salida)
+                FROM viajes v JOIN clientes c ON c.id = v.cliente_id
+                WHERE v.estado = 'FINALIZADO' AND NOT EXISTS (
+                  SELECT 1 FROM factura_detalles d JOIN facturas f ON f.id = d.factura_id
+                  WHERE d.viaje_id = v.id AND f.estado <> 'ANULADA')
+                GROUP BY c.id, c.nombre, c.identificacion
+                ORDER BY n DESC, MAX(v.fecha_salida) DESC LIMIT 8
+                """, (rs, i) -> new ClientePorFacturar(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getLong(4),
+                        Math.round(rs.getDouble(5) * 10) / 10.0,
+                        rs.getTimestamp(6) == null ? null : rs.getTimestamp(6).toLocalDateTime()));
     }
 
     private static void sumar(double[] destino, LocalDate primerMes, int anio, int mes, double valor) {

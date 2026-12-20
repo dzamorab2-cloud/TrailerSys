@@ -162,6 +162,7 @@
       : initials(conductor.nombres);
 
     const actions = `<div class="person-actions">
+          <button type="button" class="icon-btn" data-ficha="conductor" data-id="${conductor.id}" title="Ver ficha completa"><i class="bi bi-person-lines-fill"></i></button>
           <button type="button" class="icon-btn" data-action="guia" data-id="${conductor.id}" title="Ver e imprimir guía del conductor"><i class="bi bi-file-earmark-person"></i></button>
           ${canManage ? `
           <button type="button" class="icon-btn" data-action="editar" data-id="${conductor.id}" title="Editar">

@@ -209,6 +209,7 @@
     const kmPct = Math.min(100, (km / 500000) * 100);
 
     const actions = `<div class="vehicle-actions">
+          <button type="button" class="icon-btn" data-ficha="vehiculo" data-id="${vehiculo.id}" title="Ver ficha completa"><i class="bi bi-card-list"></i></button>
           <button type="button" class="icon-btn" data-action="guia" data-id="${vehiculo.id}" title="Ver e imprimir guía del vehículo"><i class="bi bi-file-earmark-text"></i></button>
           ${canManage ? `
           <button type="button" class="icon-btn" data-action="editar" data-id="${vehiculo.id}" title="Editar">

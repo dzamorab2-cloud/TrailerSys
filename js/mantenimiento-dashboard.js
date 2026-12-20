@@ -105,14 +105,20 @@
 
   async function cargar() {
     try {
-      const [me, reporte, disponibilidad] = await Promise.all([
+      const [me, reporte, disponibilidad, resumen] = await Promise.all([
         trailersysApiRequest("GET", "/auth/me"),
         trailersysApiRequest("GET", "/mantenimientos/reportes"),
         trailersysApiRequest("GET", "/dashboard/disponibilidad"),
+        trailersysApiRequest("GET", "/mantenimientos/resumen"),
       ]);
 
+      // "Vencidos" y "al dia" se cuentan por vehiculo (su proximo servicio
+      // es el del ultimo registro), igual que el Dashboard general y la
+      // pantalla de Mantenimientos. reporte.vencidos cuenta registros
+      // viejos ya reemplazados por un servicio nuevo y daba casi el doble.
+      const conPlan = resumen.vencidos + resumen.proximos30 + resumen.alDia;
       renderPerfil(me);
-      $("mantenimientoPerfilVencidos").textContent = `${Number(reporte.vencidos).toLocaleString("es-EC")} servicios vencidos`;
+      $("mantenimientoPerfilVencidos").textContent = `${Number(resumen.vencidos).toLocaleString("es-EC")} vehículos con servicio vencido`;
       $("mantenimientoPerfilCosto").textContent = `$${Number(reporte.costoTotal).toLocaleString("es-EC", { maximumFractionDigits: 2 })} en total`;
 
       renderDonut([
@@ -128,8 +134,8 @@
       ]);
 
       trailersysRenderProgressRing($("mantenimientoAlDiaRing"), {
-        valor: reporte.total > 0 ? ((reporte.total - reporte.vencidos) / reporte.total) * 100 : 0,
-        etiqueta: "Del total de servicios",
+        valor: conPlan > 0 ? ((conPlan - resumen.vencidos) / conPlan) * 100 : 0,
+        etiqueta: "De los vehículos con plan de servicio",
         color: "var(--color-success)",
       });
 

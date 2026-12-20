@@ -85,6 +85,19 @@
         </div>
 
         <div class="topbar-right">
+          <div class="notif-wrap">
+            <button type="button" class="notif-btn" id="notifBtn" aria-label="Notificaciones" aria-haspopup="true" aria-expanded="false">
+              <i class="bi bi-bell"></i>
+              <span class="notif-contador" id="notifContador" hidden>0</span>
+            </button>
+            <div class="notif-panel" id="notifPanel" role="dialog" aria-label="Notificaciones" hidden>
+              <div class="notif-head">
+                <strong>Notificaciones</strong>
+                <button type="button" class="notif-marcar" id="notifMarcarTodo" hidden>Marcar todo como leído</button>
+              </div>
+              <div class="notif-lista" id="notifLista"><div class="notif-vacio"><span>Cargando…</span></div></div>
+            </div>
+          </div>
           <div class="user-chip">
             <div class="user-avatar" id="userAvatar">--</div>
             <div class="user-meta">
@@ -1054,6 +1067,7 @@
             </div>
             <div class="dash-hero-actions">
               <button class="dash-hero-btn mod-hero-primary" id="btnNuevaFactura" hidden><i class="bi bi-plus-lg"></i>Nueva factura</button>
+              <button class="dash-hero-btn" id="btnRegistrarAbono" hidden><i class="bi bi-cash-coin"></i>Registrar abono</button>
             </div>
           </section>
           <div class="mod-stats facturacion-stats" id="facturacionStats"></div>
@@ -2223,6 +2237,21 @@
     </div>
   </div>
 
+  <div class="modal-overlay" id="fichaModalOverlay">
+    <div class="modal-dialog modal-dialog-wide ficha-dialog" role="dialog" aria-modal="true" aria-labelledby="fichaTitulo">
+      <div class="ficha-head">
+        <div class="ficha-avatar" id="fichaAvatar"><i class="bi bi-truck"></i></div>
+        <div class="ficha-head-text">
+          <span class="ficha-kicker" id="fichaKicker">Ficha</span>
+          <h3 id="fichaTitulo">—</h3>
+          <span class="ficha-sub" id="fichaSub"></span>
+        </div>
+        <button type="button" class="modal-close" id="fichaCerrar" aria-label="Cerrar"><i class="bi bi-x-lg"></i></button>
+      </div>
+      <div class="ficha-body" id="fichaCuerpo"></div>
+    </div>
+  </div>
+
   <div class="modal-overlay" id="guiaModalOverlay">
     <div class="modal-dialog modal-dialog-wide guia-dialog">
       <div class="modal-header guia-header">
@@ -2303,6 +2332,15 @@
             <h4>Viajes a facturar</h4>
             <span class="table-secondary" id="facturaViajesInfo">Elige un cliente para ver sus viajes finalizados.</span>
           </div>
+          <div class="factura-rapida" id="facturaRapida" hidden>
+            <label class="factura-todos"><input type="checkbox" id="facturaMarcarTodos" /> Marcar todos</label>
+            <div class="factura-tarifa">
+              <div class="input-wrap"><i class="bi bi-signpost"></i><input type="number" id="facturaTarifaKm" min="0" step="0.01" placeholder="$ por km" aria-label="Tarifa por kilómetro" /></div>
+              <span class="table-secondary">o</span>
+              <div class="input-wrap"><i class="bi bi-currency-dollar"></i><input type="number" id="facturaValorFijo" min="0" step="0.01" placeholder="Valor por viaje" aria-label="Valor fijo por viaje" /></div>
+              <button type="button" class="btn btn-ghost btn-sm" id="facturaAplicarTarifa"><i class="bi bi-magic"></i>Poner valor a los marcados</button>
+            </div>
+          </div>
           <div id="facturaViajesLista" class="factura-viajes-lista"></div>
           <span class="field-error" id="facturaViajesError"></span>
         </div>
@@ -2326,6 +2364,35 @@
     </div>
   </div>
 
+  <div class="modal-overlay" id="abonoModalOverlay">
+    <div class="modal-dialog factura-modal" role="dialog" aria-modal="true" aria-labelledby="abonoTitulo">
+      <div class="modal-header">
+        <h3 id="abonoTitulo">Registrar abono de un cliente</h3>
+        <button type="button" class="modal-close" id="abonoCerrar" aria-label="Cerrar"><i class="bi bi-x-lg"></i></button>
+      </div>
+      <form id="abonoForm" novalidate>
+        <p class="table-secondary abono-ayuda">El pago se reparte entre las facturas abiertas del cliente, empezando por la que vence primero. Las que no se cubren por completo quedan como "Parcial" con su saldo.</p>
+        <div class="form-grid">
+          <div class="field field-span-2" id="fieldAbonoCliente">
+            <label for="abonoClienteBuscar">Cliente *</label>
+            <div class="input-wrap autocomplete-wrap"><i class="bi bi-building"></i><input type="text" id="abonoClienteBuscar" placeholder="Escribe el nombre o RUC del cliente..." autocomplete="off" /><input type="hidden" id="abonoCliente" /><div class="autocomplete-results" id="abonoClienteResultados" hidden></div></div>
+            <span class="field-error"></span>
+          </div>
+        </div>
+        <div class="abono-facturas" id="abonoFacturas"><div class="table-secondary">Elige un cliente para ver sus facturas con saldo.</div></div>
+        <div class="form-grid">
+          <div class="field"><label for="abonoMonto">Monto *</label><div class="input-wrap"><i class="bi bi-currency-dollar"></i><input type="number" id="abonoMonto" min="0.01" step="0.01" /></div><span class="field-error"></span></div>
+          <div class="field"><label for="abonoFecha">Fecha</label><div class="input-wrap"><i class="bi bi-calendar"></i><input type="date" id="abonoFecha" /></div></div>
+          <div class="field"><label for="abonoMetodo">Método *</label><div class="input-wrap"><i class="bi bi-wallet2"></i><select id="abonoMetodo"><option>Transferencia</option><option>Depósito</option><option>Cheque</option><option>Efectivo</option><option>Tarjeta</option></select></div></div>
+          <div class="field"><label for="abonoReferencia">Referencia</label><div class="input-wrap"><i class="bi bi-hash"></i><input type="text" id="abonoReferencia" maxlength="120" placeholder="N.º de transferencia o cheque" /></div></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" id="abonoCancelar">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="abonoGuardar" disabled><i class="bi bi-check-lg"></i>Registrar abono</button>
+        </div>
+      </form>
+    </div>
+  </div>
   <div class="modal-overlay" id="facturaDetalleOverlay">
     <div class="modal-dialog factura-modal" role="dialog" aria-modal="true" aria-labelledby="facturaDetalleTitulo">
       <div class="modal-header">
@@ -2598,6 +2665,8 @@
   <script src="js/respaldos.js"></script>
   <script src="js/configuracion-tabs.js"></script>
   <script src="js/configuracion-resumen.js"></script>
+  <script src="js/ficha.js"></script>
+  <script src="js/notificaciones.js"></script>
   <script src="js/navigation.js"></script>
 </body>
 </html>

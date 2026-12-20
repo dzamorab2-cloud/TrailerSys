@@ -156,8 +156,23 @@
     marcadores = [];
   }
 
-  function mostrarMapaVacio(mensaje) {
-    $("clienteDashboardMapa").innerHTML = `<div class="route-map-placeholder"><i class="bi bi-truck"></i><p>${esc(mensaje)}</p></div>`;
+  // Sin envios en ruta el recuadro deja de ser un mapa gris de 520 px: se
+  // achica y muestra un aviso claro con acceso a "Mis pedidos".
+  function mostrarMapaVacio(mensaje, { sinEnvios = false } = {}) {
+    const contenedor = $("clienteDashboardMapa");
+    contenedor.classList.add("is-vacio");
+    contenedor.innerHTML = `
+      <div class="dash-empty-cta cliente-mapa-vacio">
+        <i class="bi ${sinEnvios ? "bi-check2-circle" : "bi-geo-alt"}"></i>
+        <strong>${esc(mensaje)}</strong>
+        <span>${sinEnvios
+          ? "Cuando uno de tus pedidos salga a ruta, verás aquí el camión en el mapa y su avance en tiempo real."
+          : "Vuelve a intentar en unos minutos."}</span>
+        ${sinEnvios ? '<button type="button" class="btn btn-ghost btn-sm" id="clienteMapaVerPedidos"><i class="bi bi-box-seam"></i>Ver mis pedidos</button>' : ""}
+      </div>`;
+    $("clienteMapaVerPedidos")?.addEventListener("click", () => {
+      document.querySelector('.nav-link[data-module="pedidos"]')?.click();
+    });
   }
 
   async function renderMapaGrande(enCurso) {
@@ -166,11 +181,12 @@
     if (conRuta.length === 0) {
       mostrarMapaVacio(enCurso.length === 0
         ? "No tienes pedidos en ruta en este momento."
-        : "Tus pedidos en ruta todavía no tienen una ubicación calculada.");
+        : "Tus pedidos en ruta todavía no tienen una ubicación calculada.", { sinEnvios: enCurso.length === 0 });
       return;
     }
 
     const contenedor = $("clienteDashboardMapa");
+    contenedor.classList.remove("is-vacio");
     contenedor.innerHTML = "";
     mapaInstance = L.map(contenedor, { scrollWheelZoom: true });
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; colaboradores de OpenStreetMap", maxZoom: 18 }).addTo(mapaInstance);

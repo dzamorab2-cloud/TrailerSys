@@ -42,6 +42,7 @@
   // 0 en total) de "ninguno coincide con lo que buscaste" (0 filtrados,
   // pero el sistema si tiene viajes).
   let totalSinFiltro = 0;
+  let totalFiltrado = 0;
 
   // --- Referencias del DOM ---
   const alertasList = document.getElementById("alertasList");
@@ -208,6 +209,9 @@
     });
     viajesCache = viajes;
     totalSinFiltro = inputBuscar.value.trim() || filtroEstado.value ? totalSinFiltro : pagina.totalElements;
+    // Total real de coincidencias (la pantalla solo muestra las 24 mas
+    // recientes): antes decia "24 viajes encontrados" aunque hubiera miles.
+    totalFiltrado = pagina.totalElements;
 
     // OJO: antes esto traia "los ultimos 100 eventos de TODO el sistema"
     // (/paginas/eventos, sin filtro por viaje) y de ahi se filtraba en el
@@ -264,8 +268,11 @@
 
     grid.hidden = false;
     emptyState.hidden = true;
+    const encontrados = Math.max(totalFiltrado, filtrados.length);
     resultsCount.textContent = hayFiltroActivo
-      ? `${filtrados.length} viaje${filtrados.length === 1 ? "" : "s"} encontrado${filtrados.length === 1 ? "" : "s"}`
+      ? (encontrados > filtrados.length
+        ? `${filtrados.length} de ${encontrados.toLocaleString("es-EC")} viajes encontrados (los más recientes)`
+        : `${filtrados.length} viaje${filtrados.length === 1 ? "" : "s"} encontrado${filtrados.length === 1 ? "" : "s"}`)
       : `${filtrados.length} de ${totalSinFiltro.toLocaleString("es-EC")} viajes`;
     grid.innerHTML = filtrados.map((v, i) => renderCard(v, i)).join("");
   }

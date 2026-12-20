@@ -255,6 +255,7 @@
   // Estado de cobros: antiguedad de la cartera, principales deudores,
   // facturado vs. cobrado y viajes finalizados sin facturar.
   let ultimosCobros = null;
+  let ultimosPorFacturar = null;
   function dibujarCobros() {
     const UI = trailersysModUI;
     const d = ultimosCobros;
@@ -281,14 +282,26 @@
       { clave: "cobrado", nombre: "Cobrado", color: "#7cc4b0" },
     ], { agrupar: true, formato: UI.dinero, formatoEje: (v) => `$${UI.corto(v)}`,
       vacio: `<div class="dash-empty-cta"><i class="bi bi-receipt"></i><strong>Aún no hay facturas emitidas</strong><span>Cuando factures viajes finalizados, verás aquí lo facturado y lo cobrado por mes.</span></div>` });
+    const porFacturar = ultimosPorFacturar || [];
     $("facSinFacturar").innerHTML = d.viajesSinFacturar > 0
-      ? `<div class="fc-pending"><i class="bi bi-truck"></i><div><strong>${UI.numero(d.viajesSinFacturar)} viajes finalizados sin facturar</strong><span>Puedes facturarlos con "Nueva factura", eligiendo el cliente.</span></div></div>`
+      ? `<div class="fc-pending"><i class="bi bi-truck"></i><div><strong>${UI.numero(d.viajesSinFacturar)} viajes finalizados sin facturar</strong><span>${puedeGestionar && porFacturar.length ? "Toca un cliente para facturar todos sus viajes de una vez." : 'Puedes facturarlos con "Nueva factura", eligiendo el cliente.'}</span></div></div>
+        ${puedeGestionar && porFacturar.length ? `<div class="fc-facturar" id="facPorFacturar">${porFacturar.map((c) => `
+          <button type="button" class="fc-facturar-item" data-cliente="${c.clienteId}" data-nombre="${esc(c.nombre)}" data-identificacion="${esc(c.identificacion || "")}">
+            <span class="fc-facturar-nombre">${esc(c.nombre)}</span>
+            <span class="fc-facturar-meta">${UI.numero(c.viajes)} viaje${c.viajes === 1 ? "" : "s"}${c.km > 0 ? ` · ${UI.numero(c.km)} km` : ""}</span>
+            <span class="fc-facturar-cta"><i class="bi bi-receipt"></i>Facturar</span>
+          </button>`).join("")}</div>` : ""}`
       : "";
   }
 
   async function cargarCobros() {
     try {
-      ultimosCobros = await trailersysApiRequest("GET", "/facturas/cobros");
+      const [cobros, porFacturar] = await Promise.all([
+        trailersysApiRequest("GET", "/facturas/cobros"),
+        puedeGestionar ? trailersysApiRequest("GET", "/facturas/clientes-por-facturar").catch(() => []) : Promise.resolve([]),
+      ]);
+      ultimosCobros = cobros;
+      ultimosPorFacturar = porFacturar;
       dibujarCobros();
     } catch (error) {
       $("facAntiguedad").innerHTML = `<div class="dashboard-empty">${esc(error.message)}</div>`;
@@ -330,6 +343,14 @@
 
   if (puedeVer) {
     $("btnNuevaFactura").hidden = !puedeGestionar;
+    $("btnRegistrarAbono").hidden = !puedeGestionar;
+    $("facSinFacturar").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-cliente]");
+      if (!b) return;
+      abrirNuevaFactura();
+      marcarTodosAlCargar = true;
+      clienteAuto.seleccionar({ id: Number(b.dataset.cliente), nombre: b.dataset.nombre, identificacion: b.dataset.identificacion });
+    });
     body.addEventListener("click", (e) => {
       const fila = e.target.closest("[data-id]");
       if (fila) abrirDetalle(fila.dataset.id);
@@ -366,6 +387,12 @@
     inputIva.value = configuracion.ivaPorcentaje;
     viajesFacturables = [];
     lista.innerHTML = "";
+    $("facturaRapida").hidden = true;
+    try {
+      const t = JSON.parse(localStorage.getItem(CLAVE_TARIFA) || "{}");
+      $("facturaTarifaKm").value = t.tarifa > 0 ? t.tarifa : "";
+      $("facturaValorFijo").value = t.fijo > 0 ? t.fijo : "";
+    } catch { /* nada */ }
     $("facturaViajesInfo").textContent = "Elige un cliente para ver sus viajes finalizados.";
     form.querySelectorAll(".field-error").forEach((el) => { el.textContent = ""; });
     form.querySelectorAll(".has-error").forEach((el) => el.classList.remove("has-error"));
@@ -376,7 +403,12 @@
 
   function cerrarNuevaFactura() { trailersysCloseModal(modal); }
 
+  let marcarTodosAlCargar = false;
+  const CLAVE_TARIFA = "trailersys_factura_tarifa";
+
   async function cargarViajesFacturables(clienteId) {
+    $("facturaRapida").hidden = true;
+    $("facturaMarcarTodos").checked = false;
     lista.innerHTML = '<div class="table-secondary factura-cargando">Buscando viajes finalizados…</div>';
     try {
       viajesFacturables = await trailersysApiRequest("GET", `/facturas/viajes-facturables?clienteId=${clienteId}`);
@@ -384,7 +416,7 @@
         ? `${viajesFacturables.length} viaje${viajesFacturables.length === 1 ? "" : "s"} finalizado${viajesFacturables.length === 1 ? "" : "s"} sin facturar`
         : "";
       lista.innerHTML = viajesFacturables.length ? viajesFacturables.map((v) => `
-        <label class="factura-viaje" data-id="${v.id}">
+        <label class="factura-viaje" data-id="${v.id}" data-km="${v.distanciaKm || 0}">
           <input type="checkbox" class="factura-viaje-check" value="${v.id}" />
           <div class="factura-viaje-info">
             <div class="table-primary">${esc(v.origen)} → ${esc(v.destino)}</div>
@@ -393,11 +425,59 @@
           <div class="factura-viaje-monto input-wrap"><i class="bi bi-currency-dollar"></i><input type="number" min="0.01" step="0.01" placeholder="0,00" disabled aria-label="Valor del viaje ${v.id}" /></div>
         </label>`).join("")
         : '<div class="factura-sin-viajes"><i class="bi bi-inbox"></i> Este cliente no tiene viajes finalizados pendientes de facturar.</div>';
+      $("facturaRapida").hidden = viajesFacturables.length === 0;
+      if (marcarTodosAlCargar && viajesFacturables.length) marcarTodos(true);
     } catch (error) {
       lista.innerHTML = `<div class="field-error">${esc(error.message)}</div>`;
     }
+    marcarTodosAlCargar = false;
     actualizarTotales();
   }
+
+  function marcarTodos(marcar) {
+    $("facturaMarcarTodos").checked = marcar;
+    lista.querySelectorAll(".factura-viaje").forEach((fila) => {
+      const check = fila.querySelector(".factura-viaje-check");
+      const monto = fila.querySelector('input[type="number"]');
+      check.checked = marcar;
+      monto.disabled = !marcar;
+      if (!marcar) monto.value = "";
+      fila.classList.toggle("seleccionado", marcar);
+    });
+    $("facturaViajesError").textContent = "";
+    actualizarTotales();
+  }
+
+  // Pone el valor a todos los viajes marcados: km x tarifa (si el viaje
+  // tiene distancia) o el valor fijo. Recuerda la tarifa para la proxima.
+  function aplicarTarifa() {
+    const tarifa = Number($("facturaTarifaKm").value) || 0;
+    const fijo = Number($("facturaValorFijo").value) || 0;
+    if (!(tarifa > 0) && !(fijo > 0)) {
+      $("facturaViajesError").textContent = "Escribe una tarifa por km o un valor por viaje.";
+      return;
+    }
+    let aplicados = 0;
+    let sinKm = 0;
+    itemsSeleccionados().forEach(({ el }) => {
+      const km = Number(el.dataset.km) || 0;
+      const valor = tarifa > 0 && km > 0 ? km * tarifa : fijo;
+      if (valor > 0) {
+        el.querySelector('input[type="number"]').value = (Math.round(valor * 100) / 100).toFixed(2);
+        aplicados++;
+      } else {
+        sinKm++;
+      }
+    });
+    try { localStorage.setItem(CLAVE_TARIFA, JSON.stringify({ tarifa, fijo })); } catch { /* sin espacio */ }
+    $("facturaViajesError").textContent = !aplicados
+      ? "Marca al menos un viaje."
+      : sinKm ? `${sinKm} viaje${sinKm === 1 ? " no tiene" : "s no tienen"} distancia: escribe también un valor por viaje.` : "";
+    actualizarTotales();
+  }
+
+  $("facturaMarcarTodos").addEventListener("change", (e) => marcarTodos(e.target.checked));
+  $("facturaAplicarTarifa").addEventListener("click", aplicarTarifa);
 
   function itemsSeleccionados() {
     return [...lista.querySelectorAll(".factura-viaje")]
@@ -426,6 +506,8 @@
       const monto = fila.querySelector('input[type="number"]');
       monto.disabled = !e.target.checked;
       fila.classList.toggle("seleccionado", e.target.checked);
+      const checks = [...lista.querySelectorAll(".factura-viaje-check")];
+      $("facturaMarcarTodos").checked = checks.length > 0 && checks.every((c) => c.checked);
       if (e.target.checked) setTimeout(() => monto.focus(), 0);
       else monto.value = "";
       $("facturaViajesError").textContent = "";
@@ -477,6 +559,122 @@
       btn.disabled = false;
     }
   });
+
+  // --- Abono de un cliente repartido entre sus facturas abiertas ---
+  const abonoModal = $("abonoModalOverlay");
+  const abonoCliente = $("abonoCliente");
+  const abonoMonto = $("abonoMonto");
+  let abonoFacturas = [];
+
+  const abonoAuto = trailersysAutocomplete({
+    input: $("abonoClienteBuscar"),
+    hidden: abonoCliente,
+    resultados: $("abonoClienteResultados"),
+    recurso: "clientes",
+    etiqueta: (c) => c.nombre,
+    detalle: (c) => c.identificacion,
+    onSeleccionar: (c) => cargarFacturasAbiertas(c.id),
+  });
+
+  function abrirAbono(cliente) {
+    $("abonoForm").reset();
+    abonoAuto.limpiar();
+    abonoFacturas = [];
+    $("abonoFacturas").innerHTML = '<div class="table-secondary">Elige un cliente para ver sus facturas con saldo.</div>';
+    $("abonoFecha").value = new Date().toLocaleDateString("en-CA");
+    $("abonoFecha").max = $("abonoFecha").value;
+    $("abonoGuardar").disabled = true;
+    $("abonoForm").querySelectorAll(".field-error").forEach((el) => { el.textContent = ""; });
+    trailersysOpenModal(abonoModal);
+    if (cliente) abonoAuto.seleccionar(cliente);
+    else setTimeout(() => $("abonoClienteBuscar").focus(), 50);
+  }
+  function cerrarAbono() { trailersysCloseModal(abonoModal); }
+
+  async function cargarFacturasAbiertas(clienteId) {
+    $("abonoFacturas").innerHTML = '<div class="table-secondary">Buscando facturas con saldo…</div>';
+    try {
+      const todas = await trailersysApiRequest("GET", `/facturas?clienteId=${clienteId}`);
+      abonoFacturas = todas
+        .filter((f) => ["Pendiente", "Parcial", "Vencida"].includes(f.estado) && Number(f.saldo) > 0)
+        .sort((a, b) => String(a.fechaVencimiento).localeCompare(String(b.fechaVencimiento)) || a.id - b.id);
+      const saldo = abonoFacturas.reduce((acc, f) => acc + Number(f.saldo), 0);
+      abonoMonto.value = saldo > 0 ? saldo.toFixed(2) : "";
+      abonoMonto.max = saldo.toFixed(2);
+      $("abonoGuardar").disabled = saldo <= 0;
+      pintarReparto();
+    } catch (error) {
+      $("abonoFacturas").innerHTML = `<div class="field-error">${esc(error.message)}</div>`;
+    }
+  }
+
+  // Vista previa de cuanto se aplica a cada factura con el monto escrito.
+  function pintarReparto() {
+    if (!abonoFacturas.length) {
+      $("abonoFacturas").innerHTML = abonoCliente.value
+        ? '<div class="factura-sin-viajes"><i class="bi bi-check2-circle"></i> Este cliente no tiene facturas con saldo pendiente.</div>'
+        : '<div class="table-secondary">Elige un cliente para ver sus facturas con saldo.</div>';
+      return;
+    }
+    let restante = Math.max(0, Number(abonoMonto.value) || 0);
+    const saldoTotal = abonoFacturas.reduce((acc, f) => acc + Number(f.saldo), 0);
+    const filas = abonoFacturas.map((f) => {
+      const parte = Math.min(restante, Number(f.saldo));
+      restante = Math.round((restante - parte) * 100) / 100;
+      const queda = Number(f.saldo) - parte;
+      return `<tr class="${parte > 0 ? "abono-aplica" : ""}">
+          <td><div class="table-primary">${esc(f.numero)}</div><div class="table-secondary">Vence ${fecha(f.fechaVencimiento)}${f.estado === "Vencida" ? ' · <span class="factura-vencida">vencida</span>' : ""}</div></td>
+          <td class="num">${dinero(f.saldo)}</td>
+          <td class="num"><strong>${parte > 0 ? dinero(parte) : "—"}</strong></td>
+          <td class="num">${parte > 0 ? (queda <= 0.004 ? '<span class="abono-pagada">Pagada</span>' : dinero(queda)) : dinero(f.saldo)}</td>
+        </tr>`;
+    }).join("");
+    $("abonoFacturas").innerHTML = `
+      <table class="report-table factura-lineas abono-tabla">
+        <thead><tr><th>Factura</th><th class="num">Saldo</th><th class="num">Se aplica</th><th class="num">Queda</th></tr></thead>
+        <tbody>${filas}</tbody>
+        <tfoot><tr><td>Saldo del cliente</td><td class="num">${dinero(saldoTotal)}</td><td class="num">${dinero(Math.min(saldoTotal, Number(abonoMonto.value) || 0))}</td><td class="num">${dinero(Math.max(0, saldoTotal - (Number(abonoMonto.value) || 0)))}</td></tr></tfoot>
+      </table>`;
+  }
+
+  abonoMonto.addEventListener("input", pintarReparto);
+  $("abonoForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const campoCliente = $("fieldAbonoCliente");
+    campoCliente.querySelector(".field-error").textContent = "";
+    const errorMonto = abonoMonto.closest(".field").querySelector(".field-error");
+    errorMonto.textContent = "";
+    const monto = Number(abonoMonto.value);
+    const saldo = abonoFacturas.reduce((acc, f) => acc + Number(f.saldo), 0);
+    if (!abonoCliente.value) { campoCliente.querySelector(".field-error").textContent = "Elige un cliente de la lista."; return; }
+    if (!(monto > 0)) { errorMonto.textContent = "Ingresa un monto mayor a 0."; return; }
+    if (monto > saldo + 0.001) { errorMonto.textContent = `No puede superar el saldo del cliente (${dinero(saldo)}).`; return; }
+    const btn = $("abonoGuardar");
+    btn.disabled = true;
+    try {
+      const r = await trailersysApiRequest("POST", "/facturas/pagos-cliente", {
+        clienteId: Number(abonoCliente.value),
+        monto: Number(monto.toFixed(2)),
+        fecha: $("abonoFecha").value || null,
+        metodo: $("abonoMetodo").value,
+        referencia: $("abonoReferencia").value.trim() || null,
+      });
+      cerrarAbono();
+      const pagadas = r.facturas.filter((f) => f.estado === "Pagada").length;
+      trailersysToast(`Abono de ${dinero(r.aplicado)} aplicado a ${r.facturas.length} factura${r.facturas.length === 1 ? "" : "s"}`
+        + `${pagadas ? ` (${pagadas} pagada${pagadas === 1 ? "" : "s"})` : ""}. Saldo del cliente: ${dinero(r.saldoCliente)}.`);
+      window.dispatchEvent(new CustomEvent("trailersys:data-changed", { detail: { modulo: "facturacion" } }));
+      await cargarModulo();
+    } catch (error) {
+      trailersysToast(error.message || "No se pudo registrar el abono.", { type: "error" });
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  $("btnRegistrarAbono").addEventListener("click", () => abrirAbono());
+  $("abonoCerrar").addEventListener("click", cerrarAbono);
+  $("abonoCancelar").addEventListener("click", cerrarAbono);
+  abonoModal.addEventListener("click", (e) => { if (e.target === abonoModal) cerrarAbono(); });
 
   $("btnNuevaFactura").addEventListener("click", abrirNuevaFactura);
   $("facturaModalClose").addEventListener("click", cerrarNuevaFactura);

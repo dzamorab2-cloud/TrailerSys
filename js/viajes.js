@@ -405,6 +405,25 @@
   let capaLateral = null;
   let viajeSeleccionadoId = null;
   let simulacionHabilitada = null;
+  // Ultimo encuadre pedido para el mapa lateral. El modulo se dibuja una
+  // vez al cargar la app, cuando la pantalla de Viajes todavia esta oculta
+  // (mapa de 0x0): un fitBounds en ese momento deja el mapa con un zoom
+  // cualquiera y sin la ruta a la vista. Por eso se recuerda el encuadre y
+  // se vuelve a aplicar cuando el mapa ya tiene tamaño.
+  let encuadreLateral = null;
+
+  function encuadrarLateral(limites, opciones) {
+    encuadreLateral = { limites, opciones };
+    // Se aplica siempre (Leaflet necesita una vista para dibujar capas);
+    // si el mapa aun no tiene tamaño, reajustarLateral() lo corrige luego.
+    if (mapaLateral) mapaLateral.fitBounds(limites, { ...opciones, animate: false });
+  }
+
+  function reajustarLateral() {
+    if (!mapaLateral || !mapaLateralEl.offsetParent || !mapaLateralEl.clientWidth) return;
+    mapaLateral.invalidateSize(false);
+    if (encuadreLateral) mapaLateral.fitBounds(encuadreLateral.limites, { ...encuadreLateral.opciones, animate: false });
+  }
 
   function crearMapaLateral() {
     if (mapaLateral || typeof L === "undefined") return;
@@ -414,9 +433,10 @@
       attribution: "&copy; colaboradores de OpenStreetMap", maxZoom: 16, className: "mapa-rutas-tiles",
     }).addTo(mapaLateral);
     capaLateral = L.layerGroup().addTo(mapaLateral);
-    mapaLateral.fitBounds(LIMITES_ECUADOR, { padding: [12, 12], animate: false });
+    encuadrarLateral(LIMITES_ECUADOR, { padding: [12, 12] });
     if ("ResizeObserver" in window) {
-      new ResizeObserver(() => { if (mapaLateralEl.offsetParent) mapaLateral.invalidateSize(false); }).observe(mapaLateralEl);
+      let t;
+      new ResizeObserver(() => { clearTimeout(t); t = setTimeout(reajustarLateral, 80); }).observe(mapaLateralEl);
     }
   }
 
@@ -478,7 +498,7 @@
     if (!viaje.ruta || viaje.ruta.origenCoords?.lat == null) {
       mapaLateralVacio.hidden = false;
       mapaLateralVacio.innerHTML = `<i class="bi bi-map"></i><strong>Ruta sin calcular</strong><span>Abre el mapa en grande para calcularla.</span>`;
-      mapaLateral.fitBounds(LIMITES_ECUADOR, { padding: [12, 12], animate: false });
+      encuadrarLateral(LIMITES_ECUADOR, { padding: [12, 12] });
       return;
     }
     mapaLateralVacio.hidden = true;
@@ -502,7 +522,7 @@
           icon: L.divIcon({ className: "mapa-camion dash-camion", html: `<span style="--c:${color}"><i class="bi bi-truck-front-fill"></i></span>`, iconSize: [30, 30], iconAnchor: [15, 15] }),
         }).bindTooltip(`${escapeHtml(viaje.vehiculoPlaca)} · posición estimada`, { direction: "top" }).addTo(capaLateral);
       }
-      if (centrar) mapaLateral.fitBounds(L.latLngBounds(puntos), { padding: [30, 30], maxZoom: 11, animate: false });
+      if (centrar) encuadrarLateral(L.latLngBounds(puntos), { padding: [30, 30], maxZoom: 11 });
     };
     if (simulacionHabilitada === null) {
       simulacionHabilitada = await trailersysObtenerConfigPublica().then((c) => Boolean(c && c.simulacionHabilitada)).catch(() => false);
@@ -1090,6 +1110,6 @@
   window.addEventListener("trailersys:module-activated", (e) => {
     if (e.detail?.module !== "viajes") return;
     renderIndicadores();
-    if (mapaLateral) setTimeout(() => mapaLateral.invalidateSize(false), 60);
+    if (mapaLateral) setTimeout(reajustarLateral, 60);
   });
 })();

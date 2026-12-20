@@ -24,6 +24,8 @@ import com.trailersys.backend.facturacion.dto.CarteraResumenResponse;
 import com.trailersys.backend.facturacion.dto.CrearFacturaRequest;
 import com.trailersys.backend.facturacion.dto.FacturaResponse;
 import com.trailersys.backend.facturacion.dto.ItemFacturaRequest;
+import com.trailersys.backend.facturacion.dto.PagoClienteRequest;
+import com.trailersys.backend.facturacion.dto.PagoClienteResponse;
 import com.trailersys.backend.facturacion.dto.RegistrarPagoRequest;
 import com.trailersys.backend.facturacion.dto.ViajeFacturableResponse;
 import com.trailersys.backend.usuario.Usuario;
@@ -204,6 +206,51 @@ public class FacturacionService {
         factura.setSaldo(factura.getSaldo().subtract(monto));
         factura.setEstado(factura.getSaldo().signum() == 0 ? EstadoFactura.PAGADA : EstadoFactura.PARCIAL);
         return FacturaResponse.from(facturaRepository.save(factura), hoy);
+    }
+
+    /**
+     * Abono de un cliente repartido entre sus facturas abiertas (Pendiente o
+     * Parcial), de la que vence primero a la ultima, hasta agotar el monto.
+     * Cada parte se registra como un pago normal de esa factura (mismas
+     * reglas que registrarPago), asi que el saldo y el estado (Parcial o
+     * Pagada) de cada factura quedan como si se hubieran pagado una a una.
+     * Solo cuentan las facturas emitidas hasta la fecha del pago.
+     */
+    @Transactional
+    public PagoClienteResponse registrarPagoCliente(PagoClienteRequest request, String usuario) {
+        Cliente cliente = clienteRepository.findById(request.clienteId())
+                .orElseThrow(() -> new ResourceNotFoundException("Cliente no encontrado: " + request.clienteId()));
+        LocalDate hoy = LocalDate.now();
+        LocalDate fecha = request.fecha() == null ? hoy : request.fecha();
+        if (fecha.isAfter(hoy)) {
+            throw new ConflictException("La fecha del pago no puede ser futura.");
+        }
+        List<Factura> abiertas = facturaRepository.findByCliente_IdOrderByFechaEmisionDescIdDesc(cliente.getId()).stream()
+                .filter(f -> ABIERTAS.contains(f.getEstado()) && f.getSaldo().signum() > 0
+                        && !f.getFechaEmision().isAfter(fecha))
+                .sorted(java.util.Comparator.comparing(Factura::getFechaVencimiento).thenComparing(Factura::getId))
+                .toList();
+        BigDecimal saldoCliente = abiertas.stream().map(Factura::getSaldo).reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (abiertas.isEmpty()) {
+            throw new ConflictException(cliente.getNombre() + " no tiene facturas con saldo pendiente.");
+        }
+        BigDecimal restante = request.monto().setScale(2, RoundingMode.HALF_UP);
+        if (restante.compareTo(saldoCliente) > 0) {
+            throw new ConflictException("El pago ($" + restante + ") supera el saldo pendiente del cliente ($" + saldoCliente + ").");
+        }
+        BigDecimal aplicado = restante;
+        List<PagoClienteResponse.Aplicacion> partes = new java.util.ArrayList<>();
+        for (Factura f : abiertas) {
+            if (restante.signum() <= 0) {
+                break;
+            }
+            BigDecimal parte = restante.min(f.getSaldo());
+            FacturaResponse r = registrarPago(f.getId(),
+                    new RegistrarPagoRequest(parte, fecha, request.metodo(), request.referencia()), usuario);
+            partes.add(new PagoClienteResponse.Aplicacion(f.getId(), f.getNumero(), parte, r.saldo(), r.estado().getEtiqueta()));
+            restante = restante.subtract(parte);
+        }
+        return new PagoClienteResponse(aplicado, saldoCliente.subtract(aplicado), partes);
     }
 
     @Transactional

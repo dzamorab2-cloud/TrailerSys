@@ -1,5 +1,6 @@
 package com.trailersys.backend.facturacion;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -200,6 +201,90 @@ class FacturaControllerTest {
                 .andExpect(jsonPath("$.saldo").value(0.0));
 
         pagar(id, "1").andExpect(status().isConflict());
+    }
+
+    @Test
+    void facturarVariosViajesDeUnaVezYVerLosEnClientesPorFacturar() throws Exception {
+        Cliente cliente = nuevoCliente();
+        Viaje v1 = nuevoViaje(cliente, EstadoViaje.FINALIZADO);
+        Viaje v2 = nuevoViaje(cliente, EstadoViaje.FINALIZADO);
+        Viaje v3 = nuevoViaje(cliente, EstadoViaje.FINALIZADO);
+        v3.setRutaDistanciaKm(420.0);
+        viajeRepository.save(v3);
+
+        String lista = mockMvc.perform(get("/api/facturas/clientes-por-facturar").header("Authorization", "Bearer " + tokenAdmin))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(lista).contains("\"clienteId\":" + cliente.getId());
+
+        mockMvc.perform(post("/api/facturas")
+                        .header("Authorization", "Bearer " + tokenAdmin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"clienteId":%d,"diasCredito":30,"ivaPorcentaje":15,
+                                 "items":[{"viajeId":%d,"monto":100},{"viajeId":%d,"monto":200},{"viajeId":%d,"monto":300}]}
+                                """.formatted(cliente.getId(), v1.getId(), v2.getId(), v3.getId())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.detalles", hasSize(3)))
+                .andExpect(jsonPath("$.subtotal").value(600.00))
+                .andExpect(jsonPath("$.total").value(690.00));
+
+        mockMvc.perform(get("/api/facturas/viajes-facturables").param("clienteId", cliente.getId().toString())
+                        .header("Authorization", "Bearer " + tokenAdmin))
+                .andExpect(jsonPath("$", hasSize(0)));
+        String despues = mockMvc.perform(get("/api/facturas/clientes-por-facturar").header("Authorization", "Bearer " + tokenAdmin))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(despues).doesNotContain("\"clienteId\":" + cliente.getId() + ",");
+    }
+
+    private org.springframework.test.web.servlet.ResultActions pagarCliente(Long clienteId, String monto, String token) throws Exception {
+        return mockMvc.perform(post("/api/facturas/pagos-cliente")
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"clienteId\":%d,\"monto\":%s,\"metodo\":\"Transferencia\",\"referencia\":\"ABONO-1\"}"
+                        .formatted(clienteId, monto)));
+    }
+
+    @Test
+    void abonoDelClienteSeRepartePrimeroEnLaFacturaQueVenceAntes() throws Exception {
+        Cliente cliente = nuevoCliente();
+        // Dos facturas de 115 y 230 (IVA 15%). La primera vence antes (15 dias).
+        String primera = mockMvc.perform(post("/api/facturas")
+                        .header("Authorization", "Bearer " + tokenAdmin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"clienteId":%d,"diasCredito":15,"ivaPorcentaje":15,"items":[{"viajeId":%d,"monto":100}]}
+                                """.formatted(cliente.getId(), nuevoViaje(cliente, EstadoViaje.FINALIZADO).getId())))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long idPrimera = objectMapper.readTree(primera).get("id").asLong();
+        long idSegunda = crearFactura(cliente.getId(), nuevoViaje(cliente, EstadoViaje.FINALIZADO).getId(), "200");
+
+        pagarCliente(cliente.getId(), "500", tokenAdmin).andExpect(status().isConflict());
+
+        pagarCliente(cliente.getId(), "150", tokenAdmin).andExpect(status().isOk())
+                .andExpect(jsonPath("$.aplicado").value(150.00))
+                .andExpect(jsonPath("$.saldoCliente").value(195.00))
+                .andExpect(jsonPath("$.facturas", hasSize(2)))
+                .andExpect(jsonPath("$.facturas[0].facturaId").value(idPrimera))
+                .andExpect(jsonPath("$.facturas[0].monto").value(115.00))
+                .andExpect(jsonPath("$.facturas[0].estado").value("Pagada"))
+                .andExpect(jsonPath("$.facturas[1].facturaId").value(idSegunda))
+                .andExpect(jsonPath("$.facturas[1].monto").value(35.00))
+                .andExpect(jsonPath("$.facturas[1].estado").value("Parcial"));
+
+        mockMvc.perform(get("/api/facturas/" + idSegunda).header("Authorization", "Bearer " + tokenAdmin))
+                .andExpect(jsonPath("$.saldo").value(195.00))
+                .andExpect(jsonPath("$.pagos", hasSize(1)));
+
+        pagarCliente(cliente.getId(), "195", tokenAdmin).andExpect(status().isOk())
+                .andExpect(jsonPath("$.saldoCliente").value(0.0));
+        pagarCliente(cliente.getId(), "1", tokenAdmin).andExpect(status().isConflict());
+    }
+
+    @Test
+    void elSupervisorNoRegistraAbonos() throws Exception {
+        Cliente cliente = nuevoCliente();
+        crearFactura(cliente.getId(), nuevoViaje(cliente, EstadoViaje.FINALIZADO).getId(), "100");
+        pagarCliente(cliente.getId(), "10", tokenPara("superabono", Rol.SUPERVISOR, null)).andExpect(status().isForbidden());
     }
 
     @Test

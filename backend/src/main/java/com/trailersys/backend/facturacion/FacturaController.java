@@ -20,6 +20,8 @@ import com.trailersys.backend.facturacion.dto.AnularFacturaRequest;
 import com.trailersys.backend.facturacion.dto.CarteraResumenResponse;
 import com.trailersys.backend.facturacion.dto.CrearFacturaRequest;
 import com.trailersys.backend.facturacion.dto.FacturaResponse;
+import com.trailersys.backend.facturacion.dto.PagoClienteRequest;
+import com.trailersys.backend.facturacion.dto.PagoClienteResponse;
 import com.trailersys.backend.facturacion.dto.RegistrarPagoRequest;
 import com.trailersys.backend.facturacion.dto.ViajeFacturableResponse;
 
@@ -81,6 +83,13 @@ public class FacturaController {
     public FacturaResponse registrarPago(@PathVariable Long id, @Valid @RequestBody RegistrarPagoRequest request,
                                          Principal principal) {
         return service.registrarPago(id, request, principal.getName());
+    }
+
+    /** Abono de un cliente repartido entre sus facturas abiertas (ver FacturacionService). */
+    @PostMapping("/pagos-cliente")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','COORDINADOR')")
+    public PagoClienteResponse registrarPagoCliente(@Valid @RequestBody PagoClienteRequest request, Principal principal) {
+        return service.registrarPagoCliente(request, principal.getName());
     }
 
     @PostMapping("/{id}/anular")
