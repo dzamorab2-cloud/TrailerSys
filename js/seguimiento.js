@@ -832,6 +832,23 @@
     }
   });
 
+  // Dashboard -> "Pendientes de hoy": abre directo el detalle de un viaje
+  // (para validar su entrega o ver por que va atrasado).
+  window.addEventListener("trailersys:abrir-viaje-seguimiento", async (e) => {
+    const id = e.detail?.id;
+    if (!id) return;
+    try {
+      let viaje = viajesCache.find((v) => String(v.id) === String(id));
+      if (!viaje) {
+        viaje = await trailersysApiRequest("GET", `/viajes/${id}`);
+        viaje.ruta = fromApiRuta(viaje.ruta);
+      }
+      openDetailModal(viaje);
+    } catch (error) {
+      trailersysToast(error.message || "No se pudo abrir el viaje.", { type: "error" });
+    }
+  });
+
   session = trailersysGetSession();
   render();
 })();

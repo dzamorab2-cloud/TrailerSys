@@ -1,7 +1,7 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
 const {
-  uid, apiLogin, apiPost, apiGet, uiLogin, irAlModulo, evidencia, crearConductorConUsuario, limpiar,
+  uid, apiLogin, apiPost, apiGet, uiLogin, irAlModulo, evidencia, crearConductorConUsuario, limpiar, cedulaUnica, placaUnica,
 } = require('./helpers');
 
 const ADMIN_USER = 'admin';
@@ -16,22 +16,22 @@ const COORDINADOR_PASS = 'coordinador1234';
 
 async function crearViajeEnCurso(request, adminToken, sufijo) {
   const cliente = await apiPost(request, adminToken, '/clientes', {
-    nombre: `Cliente SEG ${sufijo}`, identificacion: `IDSEG${sufijo}`, estado: 'Activo',
+    nombre: `Cliente SEG ${sufijo}`, identificacion: cedulaUnica(), estado: 'Activo', porcentajeAnticipo: 0,
     telefono: '0999999999', direccion: 'Direccion E2E',
   });
   const vehiculo = await apiPost(request, adminToken, '/vehiculos', {
-    placa: `E2ESEG${sufijo}`, marca: 'Volvo Trucks', modelo: 'VNL 860', tipo: 'Tráiler', anio: 2022,
-    color: 'Blanco', estado: 'Disponible', kilometraje: 1000, capacidad: 20,
+    placa: placaUnica(), marca: 'Volvo Trucks', modelo: 'VNL 860', tipo: 'Tráiler', anio: 2022,
+    color: 'Blanco', estado: 'Disponible', kilometraje: 1000, capacidad: 20000,
   });
   const conductor = await apiPost(request, adminToken, '/conductores', {
-    nombres: `Conductor SEG ${sufijo}`, identificacion: `CONDSEG${sufijo}`, telefono: '0999999999',
+    nombres: `Conductor SEG ${sufijo}`, identificacion: cedulaUnica(), telefono: '0999999999',
     licenciaNumero: `LICSEG${sufijo}`, licenciaCategoria: 'E', licenciaVencimiento: '2030-01-01', estado: 'Disponible',
   });
   const origen = `CPSEG-Origen-${sufijo}`;
   const destino = `CPSEG-Destino-${sufijo}`;
   const viaje = await apiPost(request, adminToken, '/viajes', {
     vehiculoId: vehiculo.id, conductorId: conductor.id, clienteId: cliente.id,
-    origen, destino, fechaSalida: '2026-01-01T08:00:00', estado: 'En Curso',
+    origen, destino, fechaSalida: '2026-01-01T08:00:00', estado: 'En Curso', valorServicio: 500,
   });
   return { viaje, cliente, vehiculo, conductor, origen, destino };
 }
@@ -106,18 +106,18 @@ test.describe('Seguimiento', () => {
     const adminToken = await apiLogin(request, ADMIN_USER, ADMIN_PASS);
 
     const cliente = await apiPost(request, adminToken, '/clientes', {
-      nombre: `Cliente SEG08 ${sufijo}`, identificacion: `IDSEG08${sufijo}`, estado: 'Activo',
+      nombre: `Cliente SEG08 ${sufijo}`, identificacion: cedulaUnica(), estado: 'Activo', porcentajeAnticipo: 0,
       telefono: '0999999999', direccion: 'Direccion E2E',
     });
     const vehiculo = await apiPost(request, adminToken, '/vehiculos', {
-      placa: `E2ESEG08${sufijo}`, marca: 'Volvo Trucks', modelo: 'VNL 860', tipo: 'Tráiler', anio: 2022,
-      color: 'Blanco', estado: 'Disponible', kilometraje: 1000, capacidad: 20,
+      placa: placaUnica(), marca: 'Volvo Trucks', modelo: 'VNL 860', tipo: 'Tráiler', anio: 2022,
+      color: 'Blanco', estado: 'Disponible', kilometraje: 1000, capacidad: 20000,
     });
     const username = `e2econductor${sufijo}`;
     const password = 'clave1234';
     const conductor = await crearConductorConUsuario(request, adminToken, {
       nombresConductor: `Conductor SEG08 ${sufijo}`,
-      identificacionConductor: `CONDSEG08${sufijo}`,
+      identificacionConductor: cedulaUnica(),
       username,
       password,
     });
@@ -127,7 +127,7 @@ test.describe('Seguimiento', () => {
     try {
       viaje = await apiPost(request, adminToken, '/viajes', {
         vehiculoId: vehiculo.id, conductorId: conductor.id, clienteId: cliente.id,
-        origen, destino: 'CPSEG08-Destino', fechaSalida: '2026-01-01T08:00:00', estado: 'En Curso',
+        origen, destino: 'CPSEG08-Destino', fechaSalida: '2026-01-01T08:00:00', estado: 'En Curso', valorServicio: 500,
       });
 
       await uiLogin(page, username, password);

@@ -19,17 +19,78 @@
     Cancelada: "var(--color-danger)",
   };
 
-  function renderStats(pedidos, reclamosAbiertos) {
+  const dinero = (v) => `$${Number(v || 0).toLocaleString("es-EC", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const ESTADO_BADGE = { Pendiente: "badge-warning", Asignada: "badge-info", "En Tránsito": "badge-info", Entregada: "badge-success", Cancelada: "badge-danger" };
+  const abrirPedido = (detail) => { if (trailersysIrAModulo("pedidos")) window.dispatchEvent(new CustomEvent("trailersys:abrir-pedido", { detail })); };
+
+  function renderHero(perfil, enRuta) {
+    trailersysRenderHero($("clienteHero"), {
+      kicker: trailersysSaludoHora(),
+      titulo: perfil?.nombre || "Tu cuenta",
+      texto: "Tus pedidos, envíos en ruta y facturas en un solo lugar.",
+      live: enRuta ? { texto: enRuta === 1 ? "1 envío en ruta ahora" : `${enRuta} envíos en ruta ahora` } : null,
+      acciones: [
+        { icono: "bi-plus-lg", texto: "Hacer un pedido", primario: true, onClick: () => abrirPedido({ nuevo: true }) },
+        { icono: "bi-bag-check", texto: "Mis pedidos", modulo: "pedidos" },
+        { icono: "bi-receipt", texto: "Mis facturas", modulo: "mis-facturas" },
+      ],
+    });
+  }
+
+  function renderStats(pedidos, reclamosAbiertos, facturas) {
     const activos = pedidos.filter((p) => p.estado !== "Entregada" && p.estado !== "Cancelada").length;
     const enTransito = pedidos.filter((p) => p.estado === "En Tránsito").length;
     const entregados = pedidos.filter((p) => p.estado === "Entregada").length;
-    const card = (icon, value, label, tone = "") =>
-      `<div class="stat-card stat-card-action ${tone}"><div class="stat-card-icon"><i class="bi ${icon}"></i></div><div><div class="stat-card-value">${value}</div><div class="stat-card-label">${label}</div></div></div>`;
-    $("clienteDashboardStats").innerHTML =
-      card("bi-box-seam", activos, "Pedidos activos") +
-      card("bi-truck", enTransito, "En tránsito", "info") +
-      card("bi-check-circle", entregados, "Entregados", "success") +
-      card("bi-exclamation-triangle", reclamosAbiertos, "Reclamos abiertos", reclamosAbiertos ? "danger" : "");
+    const abiertas = facturas.filter((f) => Number(f.saldo) > 0 && f.estado !== "Anulada");
+    const saldo = abiertas.reduce((s, f) => s + Number(f.saldo), 0);
+    const vencido = abiertas.filter((f) => f.estado === "Vencida").reduce((s, f) => s + Number(f.saldo), 0);
+    trailersysRenderStats($("clienteDashboardStats"), [
+      { icono: "bi-box-seam", valor: activos, etiqueta: "Pedidos activos", tono: "teal", modulo: "pedidos" },
+      { icono: "bi-truck", valor: enTransito, etiqueta: "En tránsito", tono: "blue", modulo: "pedidos" },
+      { icono: "bi-check-circle", valor: entregados, etiqueta: "Entregados", tono: "green", modulo: "pedidos" },
+      { icono: "bi-exclamation-triangle", valor: reclamosAbiertos, etiqueta: "Reclamos abiertos", tono: "red", alerta: reclamosAbiertos > 0, modulo: "pedidos" },
+      { icono: "bi-wallet2", valor: saldo, etiqueta: "Saldo por pagar", detalle: vencido > 0 ? `${dinero(vencido)} vencido` : `${abiertas.length} ${abiertas.length === 1 ? "factura" : "facturas"}`, tono: vencido > 0 ? "amber" : "violet", alerta: vencido > 0, formato: dinero, modulo: "mis-facturas" },
+    ]);
+  }
+
+  function renderUltimos(pedidos, viajesPorCarga) {
+    const ultimos = [...pedidos].sort((a, b) => String(b.fechaCreacion || "").localeCompare(String(a.fechaCreacion || "")) || b.id - a.id).slice(0, 5);
+    const cont = $("clienteUltimosPedidos");
+    cont.innerHTML = ultimos.length
+      ? ultimos.map((c) => {
+          const v = viajesPorCarga[c.id];
+          const nota = v?.estadoReclamoCliente === "ABIERTO" ? '<span class="badge badge-danger">Reclamo abierto</span>'
+            : v?.entregaConfirmada && !v.entregaConfirmadaCliente ? '<span class="badge badge-warning">Confirma la recepción</span>'
+            : `<span class="badge ${ESTADO_BADGE[c.estado] || "badge-neutral"}">${esc(c.estado)}</span>`;
+          return `<div class="dash-pend-item">
+              <div class="dash-pend-icon tone-teal"><i class="bi bi-box-seam"></i></div>
+              <div class="dash-pend-info"><strong>#${c.id} · ${esc(c.descripcion)}</strong><span>${esc(c.origen)} <i class="bi bi-arrow-right"></i> ${esc(c.destino)}</span></div>
+              ${nota}
+              <button type="button" class="btn btn-ghost btn-sm" data-pedido="${c.id}"><i class="bi bi-eye"></i> Ver</button>
+            </div>`;
+        }).join("")
+      : '<div class="alerts-empty"><i class="bi bi-bag-plus"></i>Todavía no has hecho pedidos.</div>';
+    cont.querySelectorAll("button[data-pedido]").forEach((b) => b.addEventListener("click", () => abrirPedido({ id: b.dataset.pedido })));
+  }
+
+  function renderFacturas(facturas) {
+    const abiertas = facturas.filter((f) => Number(f.saldo) > 0 && f.estado !== "Anulada")
+      .sort((a, b) => String(a.fechaVencimiento).localeCompare(String(b.fechaVencimiento)));
+    const total = abiertas.reduce((s, f) => s + Number(f.saldo), 0);
+    $("clienteFacturasResumen").textContent = abiertas.length ? `${dinero(total)} en ${abiertas.length} ${abiertas.length === 1 ? "factura" : "facturas"}` : "Estás al día";
+    const cont = $("clienteFacturasPendientes");
+    cont.innerHTML = abiertas.length
+      ? abiertas.slice(0, 5).map((f) => {
+          const vence = f.fechaVencimiento ? new Date(`${f.fechaVencimiento}T00:00:00`).toLocaleDateString("es-EC", { day: "2-digit", month: "short", year: "numeric" }) : "—";
+          return `<div class="dash-pend-item">
+              <div class="dash-pend-icon tone-${f.estado === "Vencida" ? "red" : "blue"}"><i class="bi bi-receipt"></i></div>
+              <div class="dash-pend-info"><strong>${esc(f.numero)} · ${dinero(f.saldo)}</strong><span>Total ${dinero(f.total)} · vence ${esc(vence)}</span></div>
+              <span class="badge ${f.estado === "Vencida" ? "badge-danger" : f.estado === "Parcial" ? "badge-info" : "badge-warning"}">${esc(f.estado)}</span>
+              <button type="button" class="btn btn-ghost btn-sm" data-goto="mis-facturas"><i class="bi bi-eye"></i> Ver</button>
+            </div>`;
+        }).join("")
+      : '<div class="alerts-empty"><i class="bi bi-check-circle"></i>No tienes facturas pendientes de pago.</div>';
+    cont.querySelectorAll("button[data-goto]").forEach((b) => b.addEventListener("click", () => trailersysIrAModulo(b.dataset.goto)));
   }
 
   // Donut "Pedidos por estado" - mismo patron que el donut "Viajes por
@@ -242,13 +303,30 @@
     }
   }
 
+  // Proformas vigentes: cuanto pago, cuanto falta y "Reportar pago" (js/anticipos.js).
+  function renderAnticipos(proformas) {
+    const panel = document.getElementById("clienteAnticiposPanel");
+    const vigentes = proformas.filter((p) => p.estado === "Vigente" && (p.estadoViaje === "Programado" || Number(p.saldoPendiente) > 0));
+    panel.hidden = vigentes.length === 0;
+    if (vigentes.length) trailersysAnticipos.pintarLista(document.getElementById("clienteAnticipos"), vigentes, "cliente");
+  }
+
+  document.addEventListener("trailersys:anticipos-cambio", () => {
+    if (document.getElementById("clienteAnticipos")?.offsetParent) {
+      trailersysApiRequest("GET", "/mis-proformas").then(renderAnticipos).catch(() => {});
+    }
+  });
+
   async function cargar() {
     try {
-      const [perfil, pedidos] = await Promise.all([
+      const [perfil, pedidos, facturas, proformas] = await Promise.all([
         trailersysApiRequest("GET", "/mis-cargas/perfil"),
         trailersysApiRequest("GET", "/mis-cargas"),
+        trailersysApiRequest("GET", "/mis-facturas").catch(() => []),
+        trailersysApiRequest("GET", "/mis-proformas").catch(() => []),
       ]);
-      $("clienteDashboardSaludo").textContent = `Hola, ${perfil.nombre}`;
+      renderAnticipos(proformas || []);
+      renderHero(perfil, 0);
 
       const viajesPorCarga = {};
       await Promise.all(pedidos.filter((c) => c.estado !== "Pendiente").map(async (c) => {
@@ -257,13 +335,16 @@
       }));
 
       const reclamosAbiertos = Object.values(viajesPorCarga).filter((v) => v?.estadoReclamoCliente === "ABIERTO").length;
-      renderStats(pedidos, reclamosAbiertos);
+      renderStats(pedidos, reclamosAbiertos, facturas || []);
       renderDonut(pedidos);
       renderTendencia(pedidos);
+      renderUltimos(pedidos, viajesPorCarga);
+      renderFacturas(facturas || []);
 
       const enCurso = pedidos
         .filter((c) => viajesPorCarga[c.id]?.estado === "En Curso")
         .map((c) => ({ carga: c, viaje: viajesPorCarga[c.id] }));
+      renderHero(perfil, enCurso.length);
       await renderMapaGrande(enCurso);
     } catch (e) {
       mostrarMapaVacio(e.message || "No se pudo cargar la información.");

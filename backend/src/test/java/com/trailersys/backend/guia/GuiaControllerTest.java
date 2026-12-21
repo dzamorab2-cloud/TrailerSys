@@ -69,9 +69,10 @@ class GuiaControllerTest {
     }
 
     private Long crearVehiculoDePrueba(String placa) throws Exception {
+        placa = com.trailersys.backend.CodigosPrueba.placa(placa);
         String vehiculo = """
                 {"placa":"%s","marca":"M","modelo":"M","tipo":"Camión","anio":2020,"color":"Rojo",
-                 "estado":"Disponible","kilometraje":0,"capacidad":0}
+                 "estado":"Disponible","kilometraje":0,"capacidad":10000}
                 """.formatted(placa);
         String creado = mockMvc.perform(post("/api/vehiculos")
                         .header("Authorization", "Bearer " + tokenAdmin)
@@ -83,6 +84,7 @@ class GuiaControllerTest {
     }
 
     private Long crearConductorDePrueba(String identificacion) throws Exception {
+        identificacion = com.trailersys.backend.CodigosPrueba.cedula(identificacion);
         String conductor = """
                 {"nombres":"Conductor Guia Test","identificacion":"%s","telefono":"0999999999",
                  "licenciaNumero":"LIC-%s","licenciaCategoria":"Tipo E",
@@ -98,6 +100,7 @@ class GuiaControllerTest {
     }
 
     private Long crearClienteDePrueba(String identificacion) throws Exception {
+        identificacion = com.trailersys.backend.CodigosPrueba.cedula(identificacion);
         String cliente = """
                 {"nombre":"Cliente Guia Test","identificacion":"%s","estado":"Activo",
                  "telefono":"0999999999","direccion":"Direccion de prueba"}
@@ -210,7 +213,7 @@ class GuiaControllerTest {
                 .andExpect(jsonPath("$.content[?(@.referenciaId == " + cargaId + " && @.tipo == 'CARGA')].conductor")
                         .value("Conductor Guia Test"))
                 .andExpect(jsonPath("$.content[?(@.referenciaId == " + cargaId + " && @.tipo == 'CARGA')].placa")
-                        .value("GUIA-001"));
+                        .value(com.trailersys.backend.CodigosPrueba.placa("GUIA-001")));
     }
 
     @Test

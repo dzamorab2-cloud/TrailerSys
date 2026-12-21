@@ -443,6 +443,14 @@
     // Cliente/carga ya no se repiten aqui: quedan en el detalle completo
     // (trailersysRenderViajeSecciones) justo debajo del resumen de ruta.
     detalleMeta.innerHTML = `<span class="badge ${ESTADO_BADGE[viaje.estado] || "badge-neutral"}">${esc(viaje.estado)}</span>`;
+    if (viaje.estado === "Programado") {
+      trailersysApiRequest("GET", `/mis-viajes/${viaje.id}/habilitacion`).then((h) => {
+        if (!h?.tieneProforma || viajeActualId !== viaje.id) return;
+        detalleMeta.insertAdjacentHTML("beforeend", h.habilitado
+          ? ` <span class="badge badge-success" id="misViajesEstadoSalida" title="${esc(h.mensaje)}"><i class="bi bi-check-circle-fill"></i> Habilitado para salir</span>`
+          : ` <span class="badge badge-warning" id="misViajesEstadoSalida" title="${esc(h.mensaje)}"><i class="bi bi-hourglass-split"></i> Esperando anticipo</span>`);
+      }).catch(() => {});
+    }
     renderResumen(viaje);
     trailersysRenderViajeSecciones(meta, viaje);
     renderReporteEntrega(viaje);

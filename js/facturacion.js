@@ -14,6 +14,15 @@
   const puedeGestionar = trailersysCanManage(session, "facturacion");
   const puedeAnular = rol === "administrador";
 
+  // Solo consulta (Supervisor): los textos no deben invitar a facturar ni a
+  // registrar abonos, porque no tiene esos botones.
+  if (puedeVer && !puedeGestionar) {
+    const subtitulo = document.querySelector("#module-facturacion .dash-hero-text p > span:first-child");
+    if (subtitulo) subtitulo.textContent = "Consulta lo facturado, lo cobrado y la cartera pendiente.";
+    const vacio = document.querySelector("#facturasEmpty p");
+    if (vacio) vacio.textContent = "Cuando el equipo de operaciones emita facturas, aparecerán aquí.";
+  }
+
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const dinero = (n) => Number(n || 0).toLocaleString("es-EC", { style: "currency", currency: "USD" });
@@ -284,7 +293,7 @@
       vacio: `<div class="dash-empty-cta"><i class="bi bi-receipt"></i><strong>Aún no hay facturas emitidas</strong><span>Cuando factures viajes finalizados, verás aquí lo facturado y lo cobrado por mes.</span></div>` });
     const porFacturar = ultimosPorFacturar || [];
     $("facSinFacturar").innerHTML = d.viajesSinFacturar > 0
-      ? `<div class="fc-pending"><i class="bi bi-truck"></i><div><strong>${UI.numero(d.viajesSinFacturar)} viajes finalizados sin facturar</strong><span>${puedeGestionar && porFacturar.length ? "Toca un cliente para facturar todos sus viajes de una vez." : 'Puedes facturarlos con "Nueva factura", eligiendo el cliente.'}</span></div></div>
+      ? `<div class="fc-pending"><i class="bi bi-truck"></i><div><strong>${UI.numero(d.viajesSinFacturar)} viajes finalizados sin facturar</strong><span>${puedeGestionar && porFacturar.length ? "Toca un cliente para facturar todos sus viajes de una vez." : puedeGestionar ? 'Puedes facturarlos con "Nueva factura", eligiendo el cliente.' : "Los factura el equipo de operaciones."}</span></div></div>
         ${puedeGestionar && porFacturar.length ? `<div class="fc-facturar" id="facPorFacturar">${porFacturar.map((c) => `
           <button type="button" class="fc-facturar-item" data-cliente="${c.clienteId}" data-nombre="${esc(c.nombre)}" data-identificacion="${esc(c.identificacion || "")}">
             <span class="fc-facturar-nombre">${esc(c.nombre)}</span>
@@ -336,9 +345,25 @@
     }
   }
 
+  async function cargarProformas() {
+    const cont = $("proformasLista");
+    const filtro = $("proformasFiltro").value;
+    try {
+      const estadoParam = filtro === "pendientes" ? "Vigente" : filtro;
+      let lista = await trailersysApiRequest("GET", `/proformas?estado=${encodeURIComponent(estadoParam)}`);
+      if (filtro === "pendientes") {
+        lista = lista.filter((p) => p.anticipos.some((a) => a.estado === "Por verificar" || a.estado === "Cheque por cobrar")
+          || (p.estadoViaje === "Programado" && !p.habilitadoParaSalir) || p.estadoViaje === "Finalizado");
+      }
+      trailersysAnticipos.pintarLista(cont, lista.slice(0, 60), "oficina");
+    } catch (error) {
+      cont.innerHTML = `<div class="dashboard-empty">${esc(error.message)}</div>`;
+    }
+  }
+
   async function cargarModulo() {
     if (!puedeVer) return cargarMisFacturas();
-    await Promise.all([cargarResumen(), cargarCobros(), cargarFacturas()]);
+    await Promise.all([cargarResumen(), cargarCobros(), cargarFacturas(), cargarProformas()]);
   }
 
   if (puedeVer) {
@@ -358,6 +383,10 @@
     let timer = null;
     buscar.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(cargarFacturas, 300); });
     filtroEstado.addEventListener("change", cargarFacturas);
+    $("proformasFiltro").addEventListener("change", cargarProformas);
+    document.addEventListener("trailersys:anticipos-cambio", () => {
+      if ($("proformasLista")?.offsetParent) { cargarProformas(); cargarFacturas(); cargarResumen(); }
+    });
     trailersysApiRequest("GET", "/facturas/configuracion").then((c) => { configuracion = c; }).catch(() => {});
   }
 
@@ -534,9 +563,22 @@
       $("facturaViajesError").textContent = "Marca al menos un viaje para facturar.";
       valido = false;
     } else if (items.some((i) => !(i.monto > 0))) {
-      $("facturaViajesError").textContent = "Ingresa el valor de cada viaje marcado.";
+      $("facturaViajesError").textContent = "Ingresa el valor de cada viaje marcado (mayor a 0).";
+      valido = false;
+    } else if (items.some((i) => i.monto > 9999999999)) {
+      $("facturaViajesError").textContent = "El valor de un viaje es demasiado alto.";
       valido = false;
     }
+    const errorCampo = (input, mensaje) => {
+      const campo = input.closest(".field");
+      campo.classList.toggle("has-error", Boolean(mensaje));
+      campo.querySelector(".field-error").textContent = mensaje || "";
+      if (mensaje) valido = false;
+    };
+    const dias = inputDias.value === "" ? 0 : Number(inputDias.value);
+    errorCampo(inputDias, !Number.isInteger(dias) || dias < 0 || dias > 365 ? "Usa un número entero entre 0 y 365." : "");
+    const ivaPct = inputIva.value === "" ? 0 : Number(inputIva.value);
+    errorCampo(inputIva, Number.isNaN(ivaPct) || ivaPct < 0 || ivaPct > 100 ? "El IVA debe estar entre 0 y 100." : "");
     if (!valido) return;
 
     const btn = $("facturaGuardar");
@@ -684,7 +726,21 @@
   // ======================================================================
   // Autoservicio del Cliente: Mis facturas
   // ======================================================================
+  async function cargarMisProformas() {
+    const cont = $("misProformasLista");
+    try {
+      const lista = await trailersysApiRequest("GET", "/mis-proformas");
+      // Primero lo que hay que pagar; las facturadas/anuladas viejas no hacen falta aqui.
+      const vigentes = lista.filter((p) => p.estado === "Vigente");
+      $("misProformasPanel").hidden = lista.length === 0;
+      trailersysAnticipos.pintarLista(cont, vigentes.length ? vigentes : lista.slice(0, 5), "cliente");
+    } catch (error) {
+      cont.innerHTML = `<div class="dashboard-empty">${esc(error.message)}</div>`;
+    }
+  }
+
   async function cargarMisFacturas() {
+    cargarMisProformas();
     const misBody = $("misFacturasBody");
     misBody.innerHTML = '<tr class="loading-row"><td colspan="7">Cargando facturas…</td></tr>';
     try {
@@ -716,6 +772,9 @@
   }
 
   if (esCliente) {
+    document.addEventListener("trailersys:anticipos-cambio", () => {
+      if ($("misProformasLista")?.offsetParent) cargarMisProformas();
+    });
     $("misFacturasBody").addEventListener("click", (e) => {
       const fila = e.target.closest("[data-id]");
       if (fila) abrirDetalle(fila.dataset.id, { soloLectura: true });

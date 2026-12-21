@@ -1,6 +1,7 @@
 package com.trailersys.backend.seguimiento.dto;
 
 import java.time.LocalDateTime;
+import jakarta.validation.constraints.Size;
 
 import com.trailersys.backend.seguimiento.TipoEvento;
 
@@ -23,8 +24,9 @@ public record SeguimientoEventoRequest(
         @NotNull(message = "La fecha y hora son obligatorias")
         @PastOrPresent(message = "La fecha y hora no pueden ser futuras") LocalDateTime fechaHora,
         @NotNull(message = "El tipo de evento es obligatorio") TipoEvento evento,
-        @NotBlank(message = "La ubicación es obligatoria") String ubicacion,
-        String observacion,
+        @NotBlank(message = "La ubicación es obligatoria")
+        @Size(max = 255, message = "La ubicación no puede superar 255 caracteres") String ubicacion,
+        @Size(max = 1000, message = "La observación no puede superar 1000 caracteres") String observacion,
         Double latitudReportada,
         Double longitudReportada
 ) {

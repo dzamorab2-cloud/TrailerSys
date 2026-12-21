@@ -73,15 +73,16 @@ public class ViajeController {
 
     @PostMapping
     @PreAuthorize(PUEDE_GESTIONAR)
-    public ResponseEntity<ViajeResponse> crear(@Valid @RequestBody ViajeRequest request) {
-        Viaje creado = service.crear(request);
+    public ResponseEntity<ViajeResponse> crear(@Valid @RequestBody ViajeRequest request, Principal principal) {
+        Viaje creado = service.crear(request, principal.getName());
         return ResponseEntity.status(HttpStatus.CREATED).body(ViajeResponse.from(creado));
     }
 
     @PutMapping("/{id}")
     @PreAuthorize(PUEDE_GESTIONAR)
-    public ViajeResponse actualizar(@PathVariable Long id, @Valid @RequestBody ViajeRequest request) {
-        return ViajeResponse.from(service.actualizar(id, request));
+    public ViajeResponse actualizar(@PathVariable Long id, @Valid @RequestBody ViajeRequest request,
+                                    Principal principal) {
+        return ViajeResponse.from(service.actualizar(id, request, principal.getName()));
     }
 
     @DeleteMapping("/{id}")

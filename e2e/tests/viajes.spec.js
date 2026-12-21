@@ -1,6 +1,6 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
-const { API_BASE, uid, apiLogin, authHeaders, apiPost, uiLogin, irAlModulo, evidencia, limpiar } = require('./helpers');
+const { API_BASE, uid, apiLogin, authHeaders, apiPost, uiLogin, irAlModulo, evidencia, limpiar, cedulaUnica, placaUnica } = require('./helpers');
 
 const ADMIN_USER = 'admin';
 const ADMIN_PASS = 'admin1234';
@@ -8,15 +8,15 @@ const FECHA_FUTURA = '2027-01-01T08:00:00';
 
 async function crearClienteVehiculoConductor(request, token, sufijo) {
   const cliente = await apiPost(request, token, '/clientes', {
-    nombre: `Cliente ${sufijo}`, identificacion: `ID${sufijo}`, estado: 'Activo',
+    nombre: `Cliente ${sufijo}`, identificacion: cedulaUnica(), estado: 'Activo',
     telefono: '0999999999', direccion: 'Direccion E2E',
   });
   const vehiculo = await apiPost(request, token, '/vehiculos', {
-    placa: `E2E${sufijo}`, marca: 'Volvo Trucks', modelo: 'VNL 860', tipo: 'Tráiler', anio: 2022,
-    color: 'Blanco', estado: 'Disponible', kilometraje: 1000, capacidad: 20,
+    placa: placaUnica(), marca: 'Volvo Trucks', modelo: 'VNL 860', tipo: 'Tráiler', anio: 2022,
+    color: 'Blanco', estado: 'Disponible', kilometraje: 1000, capacidad: 20000,
   });
   const conductor = await apiPost(request, token, '/conductores', {
-    nombres: `Conductor ${sufijo}`, identificacion: `COND${sufijo}`, telefono: '0999999999',
+    nombres: `Conductor ${sufijo}`, identificacion: cedulaUnica(), telefono: '0999999999',
     licenciaNumero: `LIC${sufijo}`, licenciaCategoria: 'E', licenciaVencimiento: '2030-01-01', estado: 'Disponible',
   });
   return { cliente, vehiculo, conductor };
@@ -32,7 +32,7 @@ test.describe('Viajes', () => {
     // quiere probar es el conflicto por VEHICULO, no que ademas coincida el
     // conductor.
     const conductor2 = await apiPost(request, adminToken, '/conductores', {
-      nombres: `Conductor B ${sufijo}`, identificacion: `CONDB${sufijo}`, telefono: '0999999999',
+      nombres: `Conductor B ${sufijo}`, identificacion: cedulaUnica(), telefono: '0999999999',
       licenciaNumero: `LICB${sufijo}`, licenciaCategoria: 'E', licenciaVencimiento: '2030-01-01', estado: 'Disponible',
     });
 
@@ -43,7 +43,7 @@ test.describe('Viajes', () => {
 
       viaje1 = await apiPost(request, adminToken, '/viajes', {
         vehiculoId: vehiculo.id, conductorId: conductor.id, clienteId: cliente.id,
-        origen, destino, fechaSalida: FECHA_FUTURA, estado: 'Programado',
+        origen, destino, fechaSalida: FECHA_FUTURA, estado: 'Programado', valorServicio: 500,
       });
       expect(viaje1.id).toBeTruthy();
 
@@ -52,7 +52,7 @@ test.describe('Viajes', () => {
         headers: authHeaders(adminToken),
         data: {
           vehiculoId: vehiculo.id, conductorId: conductor2.id, clienteId: cliente.id,
-          origen: `${origen}-B`, destino: `${destino}-B`, fechaSalida: FECHA_FUTURA, estado: 'Programado',
+          origen: `${origen}-B`, destino: `${destino}-B`, fechaSalida: FECHA_FUTURA, estado: 'Programado', valorServicio: 500,
         },
       });
       expect(respuestaConflicto.status()).toBe(409);
@@ -83,19 +83,19 @@ test.describe('Viajes', () => {
     const adminToken = await apiLogin(request, ADMIN_USER, ADMIN_PASS);
 
     const cliente = await apiPost(request, adminToken, '/clientes', {
-      nombre: `Cliente CP06 ${sufijo}`, identificacion: `ID06${sufijo}`, estado: 'Activo',
+      nombre: `Cliente CP06 ${sufijo}`, identificacion: cedulaUnica(), estado: 'Activo',
       telefono: '0999999999', direccion: 'Direccion E2E',
     });
     const vehiculoA = await apiPost(request, adminToken, '/vehiculos', {
-      placa: `E2E06A${sufijo}`, marca: 'Volvo Trucks', modelo: 'VNL 860', tipo: 'Tráiler', anio: 2022,
-      color: 'Blanco', estado: 'Disponible', kilometraje: 1000, capacidad: 20,
+      placa: placaUnica(), marca: 'Volvo Trucks', modelo: 'VNL 860', tipo: 'Tráiler', anio: 2022,
+      color: 'Blanco', estado: 'Disponible', kilometraje: 1000, capacidad: 20000,
     });
     const vehiculoB = await apiPost(request, adminToken, '/vehiculos', {
-      placa: `E2E06B${sufijo}`, marca: 'Volvo Trucks', modelo: 'VNL 860', tipo: 'Tráiler', anio: 2022,
-      color: 'Blanco', estado: 'Disponible', kilometraje: 1000, capacidad: 20,
+      placa: placaUnica(), marca: 'Volvo Trucks', modelo: 'VNL 860', tipo: 'Tráiler', anio: 2022,
+      color: 'Blanco', estado: 'Disponible', kilometraje: 1000, capacidad: 20000,
     });
     const conductor = await apiPost(request, adminToken, '/conductores', {
-      nombres: `Conductor CP06 ${sufijo}`, identificacion: `COND06${sufijo}`, telefono: '0999999999',
+      nombres: `Conductor CP06 ${sufijo}`, identificacion: cedulaUnica(), telefono: '0999999999',
       licenciaNumero: `LIC06${sufijo}`, licenciaCategoria: 'E', licenciaVencimiento: '2030-01-01', estado: 'Disponible',
     });
 
@@ -110,7 +110,7 @@ test.describe('Viajes', () => {
       // vehiculo (unica), no por el origen/destino (compartidos con otros datos).
       viaje = await apiPost(request, adminToken, '/viajes', {
         vehiculoId: vehiculoA.id, conductorId: conductor.id, clienteId: cliente.id,
-        origen: 'Quito', destino: 'Guayaquil', fechaSalida: FECHA_FUTURA, estado: 'Programado',
+        origen: 'Quito', destino: 'Guayaquil', fechaSalida: FECHA_FUTURA, estado: 'Programado', valorServicio: 500,
       });
 
       await uiLogin(page, ADMIN_USER, ADMIN_PASS);

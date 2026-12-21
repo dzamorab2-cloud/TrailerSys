@@ -31,7 +31,9 @@ const TRAILERSYS_ROLES = {
   },
   mantenimiento: {
     label: "Responsable de Mantenimiento",
-    modules: ["dashboard", "vehiculos", "mantenimientos"],
+    // "configuracion": su cuenta y foto de perfil (antes la subia desde una
+    // tarjeta del Dashboard, que ahora es la agenda del taller).
+    modules: ["dashboard", "vehiculos", "mantenimientos", "configuracion"],
     manage: ["mantenimientos"],
   },
   // Autoservicio: el conductor tiene su propio Dashboard (su perfil, su
@@ -49,7 +51,10 @@ const TRAILERSYS_ROLES = {
     // "seguimiento" en modules (no en manage): el supervisor consulta el
     // detalle de cada viaje ahi mismo para poder validar una entrega ya
     // confirmada por el conductor, aunque no gestiona eventos manuales.
-    modules: ["dashboard", "vehiculos", "viajes", "seguimiento", "facturacion", "reportes"],
+    // Usa el Dashboard general (mapa en vivo, tendencia, analisis) con su
+    // panel "Pendientes de hoy": entregas por validar y viajes atrasados. Su
+    // cuenta y foto de perfil pasan a "configuracion".
+    modules: ["dashboard", "vehiculos", "viajes", "seguimiento", "facturacion", "reportes", "configuracion"],
     manage: [],
   },
   // Autoservicio: el cliente tiene su propio Dashboard (resumen de sus

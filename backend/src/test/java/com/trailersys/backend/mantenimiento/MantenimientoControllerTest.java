@@ -57,9 +57,10 @@ class MantenimientoControllerTest {
     }
 
     private Long crearVehiculo(String placa) throws Exception {
+        placa = com.trailersys.backend.CodigosPrueba.placa(placa);
         String vehiculo = """
                 {"placa":"%s","marca":"M","modelo":"M","tipo":"Camión","anio":2020,"color":"Rojo",
-                 "estado":"Disponible","kilometraje":0,"capacidad":0}
+                 "estado":"Disponible","kilometraje":0,"capacidad":10000}
                 """.formatted(placa);
         String creado = mockMvc.perform(post("/api/vehiculos")
                         .header("Authorization", "Bearer " + tokenAdmin)
@@ -92,7 +93,7 @@ class MantenimientoControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(mantenimiento))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.vehiculoPlaca").value("MNT-CTRL-01"))
+                .andExpect(jsonPath("$.vehiculoPlaca").value(com.trailersys.backend.CodigosPrueba.placa("MNT-CTRL-01")))
                 .andExpect(jsonPath("$.proximoServicioVencido").value(false));
 
         String listado = mockMvc.perform(get("/api/mantenimientos")

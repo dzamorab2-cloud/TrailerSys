@@ -1,0 +1,87 @@
+/* Proforma y anticipos (js/anticipos.js) */
+.anticipo-dialog { max-width: 920px; }
+.anticipo-cuerpo { display: flex; flex-direction: column; gap: 14px; }
+.anticipo-cabecera > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.anticipo-cabecera strong { font-size: 1.02rem; }
+.anticipo-cabecera small { color: var(--color-text-muted); width: 100%; }
+
+.anticipo-banner { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--color-border); }
+.anticipo-banner > i { font-size: 1.35rem; line-height: 1; margin-top: 2px; }
+.anticipo-banner div { display: flex; flex-direction: column; gap: 2px; }
+.anticipo-banner span { color: var(--color-text-muted); font-size: .88rem; }
+.anticipo-banner.is-ok { background: rgba(34, 139, 84, .08); border-color: rgba(34, 139, 84, .35); }
+.anticipo-banner.is-ok > i { color: #228b54; }
+.anticipo-banner.is-wait { background: rgba(245, 158, 11, .10); border-color: rgba(217, 119, 6, .40); }
+.anticipo-banner.is-wait > i { color: #b45309; }
+.anticipo-banner.is-neutral > i { color: var(--color-primary); }
+
+.anticipo-nota { font-size: .86rem; padding: 10px 12px; border-radius: 10px; background: rgba(220, 38, 38, .06); border: 1px dashed rgba(220, 38, 38, .35); }
+.anticipo-nota i { color: #b91c1c; }
+
+.anticipo-cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; }
+.anticipo-cifras div { padding: 10px 12px; border-radius: 10px; background: var(--color-surface-alt, rgba(0, 0, 0, .03)); border: 1px solid var(--color-border); display: flex; flex-direction: column; gap: 2px; }
+.anticipo-cifras span { font-size: .76rem; color: var(--color-text-muted); }
+.anticipo-cifras strong { font-size: 1rem; font-variant-numeric: tabular-nums; }
+.anticipo-cifras .is-total strong { color: var(--color-primary); }
+.anticipo-cifras .is-ok strong { color: #228b54; }
+.anticipo-cifras .is-wait strong { color: #b45309; }
+
+.anticipo-barra { position: relative; height: 12px; border-radius: 999px; background: var(--color-border); display: flex; overflow: visible; margin-top: 10px; }
+.anticipo-barra span { display: block; height: 100%; }
+.anticipo-barra span:first-child { border-radius: 999px 0 0 999px; }
+.anticipo-barra .is-pagado { background: linear-gradient(90deg, #1f7a6c, #4f8f52); }
+.anticipo-barra .is-verif { background: repeating-linear-gradient(45deg, #f59e0b, #f59e0b 6px, #fbbf24 6px, #fbbf24 12px); }
+.anticipo-meta { position: absolute; top: -6px; bottom: -6px; width: 2px; background: var(--color-text); }
+.anticipo-meta b { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); font-size: .7rem; font-weight: 600; white-space: nowrap; }
+.anticipo-leyenda { display: flex; gap: 14px; font-size: .76rem; color: var(--color-text-muted); }
+.anticipo-leyenda span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.anticipo-leyenda .is-pagado::before { background: #2f7d62; }
+.anticipo-leyenda .is-verif::before { background: #f59e0b; }
+
+.anticipo-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.anticipo-btn-alerta { color: #b91c1c; border-color: rgba(185, 28, 28, .4); }
+
+.anticipo-form { padding: 14px; border-radius: 12px; border: 1px solid var(--color-border); background: var(--color-surface-alt, rgba(0, 0, 0, .02)); }
+.anticipo-form-titulo { margin: 0; font-weight: 600; }
+.anticipo-subtitulo { margin: 4px 0 0; font-size: .95rem; }
+
+.anticipo-tabla-wrap { overflow-x: auto; }
+.anticipo-tabla { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.anticipo-tabla th { text-align: left; font-size: .74rem; text-transform: uppercase; letter-spacing: .03em; color: var(--color-text-muted); padding: 6px 8px; border-bottom: 1px solid var(--color-border); }
+.anticipo-tabla td { padding: 8px; border-bottom: 1px solid var(--color-border); vertical-align: top; }
+.anticipo-tabla td small { display: block; color: var(--color-text-muted); font-size: .76rem; margin-top: 2px; }
+.anticipo-tabla .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.anticipo-tabla .acciones { white-space: nowrap; text-align: right; }
+.anticipo-tabla .anticipo-obs { font-style: italic; }
+.icon-btn.success { color: #228b54; }
+
+.anticipo-vacio, .anticipo-vacio-pagos { text-align: center; color: var(--color-text-muted); padding: 18px; border: 1px dashed var(--color-border); border-radius: 12px; }
+.anticipo-vacio i { font-size: 1.8rem; display: block; margin-bottom: 6px; }
+.anticipo-vacio strong { display: block; color: var(--color-text); margin-bottom: 4px; }
+
+.anticipo-foto { position: fixed; inset: 0; background: rgba(0, 0, 0, .78); display: flex; align-items: center; justify-content: center; z-index: 5; padding: 30px; }
+.anticipo-foto[hidden] { display: none; }
+.anticipo-foto img { max-width: 100%; max-height: 100%; border-radius: 8px; background: #fff; }
+.anticipo-foto .modal-close { position: absolute; top: 16px; right: 16px; color: #fff; }
+
+.anticipo-insignia { cursor: pointer; }
+
+/* Campo de valor del servicio en el formulario de viaje */
+.viaje-valor-row { display: flex; gap: 8px; align-items: stretch; }
+.viaje-valor-row .input-wrap { flex: 1; }
+.viaje-valor-total { font-size: .8rem; color: var(--color-text-muted); }
+
+/* Estado de salida en Mi jornada (conductor) */
+.salida-estado { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 10px; font-size: .9rem; margin: 8px 0; }
+.salida-estado i { font-size: 1.2rem; }
+.salida-estado.is-ok { background: rgba(34, 139, 84, .1); color: #1d6b44; }
+.salida-estado.is-wait { background: rgba(245, 158, 11, .14); color: #92400e; }
+
+/* Proformas en el panel del cliente y en facturacion */
+.proforma-lista { display: flex; flex-direction: column; gap: 10px; }
+.proforma-item { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface, #fff); }
+.proforma-item .proforma-titulo { font-weight: 600; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.proforma-item .proforma-sub { color: var(--color-text-muted); font-size: .82rem; }
+.proforma-item .mod-progress { grid-column: 1 / -1; margin-top: 0; }
+.proforma-item .proforma-montos { text-align: right; font-variant-numeric: tabular-nums; font-size: .86rem; }
+.proforma-item .proforma-montos strong { display: block; font-size: 1rem; }

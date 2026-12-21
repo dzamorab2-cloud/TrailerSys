@@ -53,7 +53,7 @@
 
   // Solo digitos: evita que se puedan escribir letras o simbolos en estos
   // dos campos (ver trailersysSoloDigitos en ui-helpers.js).
-  trailersysSoloDigitos(inputIdentificacion);
+  trailersysSoloDigitos(inputIdentificacion, 10);
   trailersysSoloDigitos(inputTelefono, 10);
 
   const inputFoto = document.getElementById("conductorFoto");
@@ -92,7 +92,7 @@
   function clearFieldErrors() {
     ["fieldConductorNombres", "fieldConductorIdentificacion", "fieldConductorTelefono",
       "fieldConductorCorreo", "fieldConductorLicenciaNumero", "fieldConductorLicenciaCategoria",
-      "fieldConductorLicenciaVencimiento", "fieldConductorVehiculo"]
+      "fieldConductorLicenciaVencimiento", "fieldConductorVehiculo", "fieldConductorFechaNacimiento"]
       .forEach((id) => setFieldError(id, ""));
   }
 
@@ -307,6 +307,7 @@
   async function openForm(conductor) {
     clearFieldErrors();
     form.reset();
+    inputIdentificacion.dataset.original = "";
     selectEstado.value = "Disponible";
     vehiculoAutocomplete.ocultar();
 
@@ -315,6 +316,7 @@
       inputId.value = conductor.id;
       inputNombres.value = conductor.nombres;
       inputIdentificacion.value = conductor.identificacion;
+      inputIdentificacion.dataset.original = conductor.identificacion;
       inputTelefono.value = conductor.telefono;
       inputCorreo.value = conductor.correo || "";
       inputLicenciaNumero.value = conductor.licenciaNumero;
@@ -380,7 +382,11 @@
     }
 
     if (!data.nombres) fail("fieldConductorNombres", "El nombre es obligatorio.");
-    if (!data.identificacion) fail("fieldConductorIdentificacion", "La identificación es obligatoria.");
+    if (!data.identificacion) {
+      fail("fieldConductorIdentificacion", "La identificación es obligatoria.");
+    } else if (data.identificacion !== inputIdentificacion.dataset.original && !/^\d{10}$/.test(data.identificacion)) {
+      fail("fieldConductorIdentificacion", "La cédula debe tener 10 dígitos, solo números.");
+    }
     if (!data.telefono) {
       fail("fieldConductorTelefono", "El teléfono es obligatorio.");
     } else if (!TELEFONO_REGEX.test(data.telefono)) {
@@ -394,6 +400,15 @@
     if (!data.licenciaNumero) fail("fieldConductorLicenciaNumero", "El número de licencia es obligatorio.");
     if (!data.licenciaCategoria) fail("fieldConductorLicenciaCategoria", "La categoría es obligatoria.");
     if (!data.licenciaVencimiento) fail("fieldConductorLicenciaVencimiento", "La fecha de vencimiento es obligatoria.");
+    if (data.fechaNacimiento) {
+      const hoy = new Date();
+      const limite = new Date(hoy.getFullYear() - 18, hoy.getMonth(), hoy.getDate()).toLocaleDateString("en-CA");
+      if (data.fechaNacimiento >= hoy.toLocaleDateString("en-CA")) {
+        fail("fieldConductorFechaNacimiento", "La fecha de nacimiento debe ser anterior a hoy.");
+      } else if (data.fechaNacimiento > limite) {
+        fail("fieldConductorFechaNacimiento", "El conductor debe tener al menos 18 años.");
+      }
+    }
 
     return valid;
   }

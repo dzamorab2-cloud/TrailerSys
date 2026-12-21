@@ -1,6 +1,7 @@
 package com.trailersys.backend.cliente;
 
 import java.util.List;
+import com.trailersys.backend.common.Validacion;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,6 +37,7 @@ public class ClienteService {
 
     @Transactional
     public Cliente crear(ClienteRequest request) {
+        Validacion.identificacionCliente(request.identificacion(), null);
         if (repository.existsByIdentificacionIgnoreCase(request.identificacion())) {
             throw new ConflictException("Ya existe un cliente con esta identificación.");
         }
@@ -43,12 +45,14 @@ public class ClienteService {
         Cliente cliente = new Cliente(request.nombre(), request.identificacion(), request.estado(),
                 request.telefono(), request.correo(), request.direccion(), request.servicios(),
                 request.observaciones());
+        cliente.setPorcentajeAnticipo(request.porcentajeAnticipo());
         return repository.save(cliente);
     }
 
     @Transactional
     public Cliente actualizar(Long id, ClienteRequest request) {
         Cliente cliente = obtener(id);
+        Validacion.identificacionCliente(request.identificacion(), cliente.getIdentificacion());
 
         repository.findByIdentificacionIgnoreCase(request.identificacion())
                 .filter(existente -> !existente.getId().equals(id))
@@ -64,6 +68,7 @@ public class ClienteService {
         cliente.setDireccion(request.direccion());
         cliente.setServicios(request.servicios());
         cliente.setObservaciones(request.observaciones());
+        cliente.setPorcentajeAnticipo(request.porcentajeAnticipo());
 
         return cliente;
     }

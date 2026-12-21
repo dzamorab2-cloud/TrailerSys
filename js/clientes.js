@@ -40,10 +40,11 @@
   const inputDireccion = document.getElementById("clienteDireccion");
   const inputServicios = document.getElementById("clienteServicios");
   const inputObservaciones = document.getElementById("clienteObservaciones");
+  const inputAnticipo = document.getElementById("clientePorcentajeAnticipo");
 
   // Solo digitos: evita que se puedan escribir letras o simbolos en estos
   // dos campos (ver trailersysSoloDigitos en ui-helpers.js).
-  trailersysSoloDigitos(inputIdentificacion);
+  trailersysSoloDigitos(inputIdentificacion, 13);
   trailersysSoloDigitos(inputTelefono, 10);
 
   let session = null;
@@ -237,6 +238,7 @@
   function openForm(cliente) {
     clearFieldErrors();
     form.reset();
+    inputIdentificacion.dataset.original = "";
     selectEstado.value = "Activo";
 
     if (cliente) {
@@ -244,12 +246,14 @@
       inputId.value = cliente.id;
       inputNombre.value = cliente.nombre;
       inputIdentificacion.value = cliente.identificacion;
+      inputIdentificacion.dataset.original = cliente.identificacion;
       selectEstado.value = cliente.estado;
       inputTelefono.value = cliente.telefono;
       inputCorreo.value = cliente.correo || "";
       inputDireccion.value = cliente.direccion;
       inputServicios.value = cliente.servicios || "";
       inputObservaciones.value = cliente.observaciones || "";
+      inputAnticipo.value = cliente.porcentajeAnticipo ?? "";
     } else {
       modalTitle.textContent = "Nuevo cliente";
       inputId.value = "";
@@ -281,14 +285,28 @@
     }
 
     if (!data.nombre) fail("fieldClienteNombre", "El nombre o razón social es obligatorio.");
-    if (!data.identificacion) fail("fieldClienteIdentificacion", "La identificación es obligatoria.");
-    if (!data.telefono) fail("fieldClienteTelefono", "El teléfono es obligatorio.");
+    if (!data.identificacion) {
+      fail("fieldClienteIdentificacion", "La identificación es obligatoria.");
+    } else if (data.identificacion !== inputIdentificacion.dataset.original && !/^\d{10}(\d{3})?$/.test(data.identificacion)) {
+      // Solo se exige el formato si es nueva o se cambio: los registros de
+      // demostracion traen identificaciones sinteticas que se pueden editar.
+      fail("fieldClienteIdentificacion", "Debe ser una cédula de 10 dígitos o un RUC de 13, solo números.");
+    }
+    if (!data.telefono) {
+      fail("fieldClienteTelefono", "El teléfono es obligatorio.");
+    } else if (!/^0\d{8,9}$/.test(data.telefono)) {
+      fail("fieldClienteTelefono", "Debe tener 10 dígitos (celular 09…) o 9 (fijo con código de provincia).");
+    }
 
     if (data.correo && !EMAIL_REGEX.test(data.correo)) {
       fail("fieldClienteCorreo", "Ingresa un correo válido.");
     }
 
     if (!data.direccion) fail("fieldClienteDireccion", "La dirección es obligatoria.");
+    if (data.porcentajeAnticipo != null && (!Number.isInteger(data.porcentajeAnticipo)
+        || data.porcentajeAnticipo < 0 || data.porcentajeAnticipo > 100)) {
+      fail("fieldClienteAnticipo", "Ingresa un porcentaje entero entre 0 y 100.");
+    }
 
     return valid;
   }
@@ -307,6 +325,7 @@
       direccion: inputDireccion.value.trim(),
       servicios: inputServicios.value.trim(),
       observaciones: inputObservaciones.value.trim(),
+      porcentajeAnticipo: inputAnticipo.value === "" ? null : Number(inputAnticipo.value),
     };
 
     if (!validate(data)) return;

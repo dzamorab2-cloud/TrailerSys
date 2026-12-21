@@ -1,6 +1,6 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
-const { uid, apiLogin, apiPost, uiLogin, irAlModulo, evidencia, limpiar } = require('./helpers');
+const { uid, apiLogin, apiPost, uiLogin, irAlModulo, evidencia, limpiar, placaUnica } = require('./helpers');
 
 const ADMIN_USER = 'admin';
 const ADMIN_PASS = 'admin1234';
@@ -12,7 +12,7 @@ test.describe('Busqueda en catalogos', () => {
 
     const datosVehiculo = (placa) => ({
       placa, marca: 'Volvo Trucks', modelo: 'VNL 860', tipo: 'Tráiler', anio: 2022,
-      color: 'Blanco', estado: 'Disponible', kilometraje: 1000, capacidad: 20,
+      color: 'Blanco', estado: 'Disponible', kilometraje: 1000, capacidad: 20000,
     });
 
     // /api/paginas/vehiculos ordena por id descendente (el mas nuevo primero):
@@ -22,13 +22,13 @@ test.describe('Busqueda en catalogos', () => {
     // filas deja atras (27 vehiculos por corrida) - de ahi que "vehiculoIds"
     // se arme completo desde el inicio, para poder limpiarlos a todos pase
     // lo que pase en el resto del test.
-    const placaObjetivo = `E2ETGT${sufijo}`;
+    const placaObjetivo = placaUnica();
     const vehiculoIds = [];
     try {
       const objetivo = await apiPost(request, adminToken, '/vehiculos', datosVehiculo(placaObjetivo));
       vehiculoIds.push(objetivo.id);
 
-      const posteriores = Array.from({ length: 26 }, (_, i) => `E2EAFTER${sufijo}${i}`.slice(0, 20));
+      const posteriores = Array.from({ length: 26 }, () => placaUnica()).filter((pl) => pl !== placaObjetivo);
       const creados = await Promise.all(posteriores.map((placa) => apiPost(request, adminToken, '/vehiculos', datosVehiculo(placa))));
       vehiculoIds.push(...creados.map((v) => v.id));
 

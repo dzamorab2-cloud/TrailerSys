@@ -105,6 +105,7 @@ class DisponibilidadControllerTest {
     }
 
     private void crearConductorConVencimiento(String token, String identificacion, java.time.LocalDate vencimiento) throws Exception {
+        identificacion = com.trailersys.backend.CodigosPrueba.cedula(identificacion);
         String conductor = """
                 {"nombres":"Conductor Disp","identificacion":"%s","telefono":"0999999999",
                  "licenciaNumero":"LIC-%s","licenciaCategoria":"Tipo E",

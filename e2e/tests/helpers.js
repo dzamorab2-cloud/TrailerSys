@@ -10,6 +10,21 @@ function uid() {
   return `${Date.now().toString().slice(-8)}${Math.floor(Math.random() * 90 + 10)}`;
 }
 
+/**
+ * Datos con el formato que exige la API (cedula de 10 digitos, placa
+ * ABC-1234). Aleatorios para no chocar con corridas anteriores: placas e
+ * identificaciones son unicas en la BD. Las cedulas empiezan con 98 para
+ * distinguirlas de datos reales.
+ */
+function cedulaUnica() {
+  return `98${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
+}
+
+function placaUnica() {
+  const letra = () => String.fromCharCode(65 + Math.floor(Math.random() * 26));
+  return `${letra()}${letra()}${letra()}-${String(Math.floor(Math.random() * 1e4)).padStart(4, '0')}`;
+}
+
 /** Login contra el backend real via API (sin pasar por la UI). Devuelve el token JWT. */
 async function apiLogin(request, username, password) {
   const res = await request.post(`${API_BASE}/auth/login`, { data: { username, password } });
@@ -156,6 +171,8 @@ async function crearConductorConUsuario(request, adminToken, { nombresConductor,
 module.exports = {
   API_BASE,
   uid,
+  cedulaUnica,
+  placaUnica,
   apiLogin,
   authHeaders,
   apiPost,

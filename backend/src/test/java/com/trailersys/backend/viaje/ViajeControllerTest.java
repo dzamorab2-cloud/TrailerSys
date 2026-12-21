@@ -60,9 +60,10 @@ class ViajeControllerTest {
     }
 
     private Long crearVehiculo(String placa) throws Exception {
+        placa = com.trailersys.backend.CodigosPrueba.placa(placa);
         String vehiculo = """
                 {"placa":"%s","marca":"M","modelo":"M","tipo":"Camión","anio":2020,"color":"Rojo",
-                 "estado":"Disponible","kilometraje":0,"capacidad":0}
+                 "estado":"Disponible","kilometraje":0,"capacidad":10000}
                 """.formatted(placa);
         String creado = mockMvc.perform(post("/api/vehiculos")
                         .header("Authorization", "Bearer " + tokenAdmin)
@@ -74,6 +75,7 @@ class ViajeControllerTest {
     }
 
     private Long crearConductor(String identificacion) throws Exception {
+        identificacion = com.trailersys.backend.CodigosPrueba.cedula(identificacion);
         String conductor = """
                 {"nombres":"Conductor Viaje Test","identificacion":"%s","telefono":"0999999999",
                  "licenciaNumero":"LIC-1","licenciaCategoria":"Tipo E",
@@ -89,6 +91,7 @@ class ViajeControllerTest {
     }
 
     private Long crearCliente(String identificacion) throws Exception {
+        identificacion = com.trailersys.backend.CodigosPrueba.cedula(identificacion);
         String cliente = """
                 {"nombre":"Cliente Viaje Test","identificacion":"%s","estado":"Activo",
                  "telefono":"0999999999","direccion":"Direccion"}
@@ -256,7 +259,7 @@ class ViajeControllerTest {
                 break;
             }
         }
-        assertThat(placaEncontrada).isEqualTo("VJE-LIST");
+        assertThat(placaEncontrada).isEqualTo(com.trailersys.backend.CodigosPrueba.placa("VJE-LIST"));
     }
 
     private Long crearViajeEnCurso(String sufijo) throws Exception {
@@ -659,7 +662,7 @@ class ViajeControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(actualizacion))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.vehiculoPlaca").value("VJE-REAS-05"))
+                .andExpect(jsonPath("$.vehiculoPlaca").value(com.trailersys.backend.CodigosPrueba.placa("VJE-REAS-05")))
                 .andExpect(jsonPath("$.conductorId").value(conductorId));
 
         mockMvc.perform(get("/api/vehiculos/" + vehiculoOriginal)

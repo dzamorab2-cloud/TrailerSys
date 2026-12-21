@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="css/admin.css" />
   <link rel="stylesheet" href="css/mantenimientos.css" />
   <link rel="stylesheet" href="css/pedidos.css" />
+  <link rel="stylesheet" href="css/anticipos.css" />
 </head>
 <body>
   <div class="app-shell" id="appShell">
@@ -60,7 +61,6 @@
         <li><button class="nav-link" data-module="guias"><i class="bi bi-file-earmark-text"></i><span class="nav-label">Guías</span></button></li>
         <li><button class="nav-link" data-module="reclamos"><i class="bi bi-chat-square-text"></i><span class="nav-label">Reclamos</span></button></li>
         <li><button class="nav-link" data-module="auditoria"><i class="bi bi-shield-check"></i><span class="nav-label">Auditoría</span></button></li>
-        <li><button class="nav-link" data-module="configuracion"><i class="bi bi-gear"></i><span class="nav-label">Configuración</span></button></li>
       </ul>
 
       <p class="nav-section-title">Autoservicio</p>
@@ -68,6 +68,11 @@
         <li><button class="nav-link" data-module="pedidos"><i class="bi bi-bag-check"></i><span class="nav-label">Mis pedidos</span></button></li>
         <li><button class="nav-link" data-module="mis-viajes"><i class="bi bi-signpost-split"></i><span class="nav-label">Mis viajes</span></button></li>
         <li><button class="nav-link" data-module="mis-facturas"><i class="bi bi-receipt"></i><span class="nav-label">Mis facturas</span></button></li>
+      </ul>
+
+      <p class="nav-section-title">Cuenta</p>
+      <ul class="nav-list">
+        <li><button class="nav-link" data-module="configuracion"><i class="bi bi-gear"></i><span class="nav-label">Configuración</span></button></li>
       </ul>
 
       <div class="sidebar-footer">
@@ -135,6 +140,15 @@
             </section>
 
             <div class="stats-row dash-stats" id="dashboardStats"></div>
+
+            <!-- Pendientes de hoy (Administrador, Coordinador, Supervisor): js/dashboard-pendientes.js -->
+            <section class="card dashboard-panel dash-pendientes" id="dashPendientes" hidden>
+              <div class="dash-trend-head">
+                <div class="dashboard-panel-header"><i class="bi bi-list-check"></i><div><h3>Pendientes de hoy</h3><span class="dash-trend-total" id="dashPendResumen">Lo que espera tu atención</span></div></div>
+                <div class="dash-segmented" id="dashPendTabs" role="tablist"></div>
+              </div>
+              <div class="dash-pend-lista" id="dashPendLista"></div>
+            </section>
 
             <div class="dash-row dash-row-a">
               <div class="dashboard-panel card dash-trend" id="dashboardTendenciaPanel">
@@ -255,21 +269,24 @@
           </div>
 
           <div id="dashboardConductorView" hidden>
-            <div class="module-header">
-              <div>
-                <h1 id="conductorDashboardSaludo">Hola</h1>
-                <p>Tu resumen personal como conductor.</p>
-              </div>
+            <!-- Mi jornada (Conductor): js/conductor-dashboard.js -->
+            <section id="conductorHero"></section>
+
+            <div class="alert-item level-warning conductor-licencia-alerta" id="conductorLicenciaAlerta" hidden>
+              <i class="bi bi-person-vcard"></i>
+              <div class="alert-text"><strong id="conductorLicenciaAlertaTitulo"></strong><p id="conductorLicenciaAlertaTexto"></p></div>
             </div>
 
-            <div class="alert-item level-warning conductor-trip-alert" id="conductorTripAlert" hidden>
-              <i class="bi bi-truck"></i>
-              <div class="alert-text">
-                <strong id="conductorTripAlertTitle">Tienes un viaje asignado</strong>
-                <p id="conductorTripAlertText"></p>
+            <!-- Viaje actual: ruta en el mapa, avance y acciones -->
+            <section class="card dashboard-panel cond-viaje" id="conductorViajeActual">
+              <div class="cond-viaje-info">
+                <div class="dashboard-panel-header"><i class="bi bi-truck"></i><div><h3 id="conductorViajeTitulo">Tu viaje</h3><span class="dash-trend-total" id="conductorViajeSub">Cargando…</span></div></div>
+                <div id="conductorViajeCuerpo"></div>
               </div>
-              <button type="button" class="btn btn-primary" id="conductorTripAlertBtn">Ver viaje</button>
-            </div>
+              <div class="cond-viaje-mapa" id="conductorViajeMapa" hidden></div>
+            </section>
+
+            <div id="conductorStats"></div>
 
             <div class="dashboard-cards-grid">
               <article class="card conductor-profile-card">
@@ -311,47 +328,22 @@
               </article>
             </div>
 
-            <div class="dashboard-cards-grid">
-              <article class="card dashboard-chart-card">
-                <h3><i class="bi bi-pie-chart"></i> Viajes por estado</h3>
-                <div class="dashboard-donut-wrap">
-                  <div class="dashboard-donut" id="conductorDonutChart"></div>
-                  <div class="dashboard-donut-legend" id="conductorDonutLegend"></div>
-                </div>
-              </article>
-
-              <article class="card dashboard-chart-card">
-                <h3><i class="bi bi-graph-up"></i> Viajes por mes</h3>
+            <div class="dash-row dash-row-a">
+              <section class="card dashboard-panel">
+                <div class="dashboard-panel-header"><i class="bi bi-graph-up"></i><div><h3>Tus viajes por mes</h3><span class="dash-trend-total" id="conductorKmRecorridos"></span></div></div>
                 <div id="conductorBarChart"></div>
-              </article>
-
-              <article class="card dashboard-ring-card">
-                <h3><i class="bi bi-check2-circle"></i> Viajes finalizados</h3>
-                <div id="conductorFinalizadosRing"></div>
-                <p class="dashboard-ring-substat" id="conductorKmRecorridos"></p>
-              </article>
-
-              <article class="card dashboard-map-card">
-                <h3><i class="bi bi-geo"></i> Ecuador</h3>
-                <div class="dashboard-ecuador-map" id="conductorEcuadorMap" aria-hidden="true"></div>
-              </article>
-            </div>
-
-            <div class="dashboard-panel card" id="conductorViajesRecientesPanel">
-              <div class="dashboard-panel-header"><i class="bi bi-clock-history"></i><h3>Viajes recientes</h3></div>
-              <div id="conductorViajesRecientes"></div>
+              </section>
+              <section class="card dashboard-panel" id="conductorViajesRecientesPanel">
+                <div class="dashboard-panel-header"><i class="bi bi-clock-history"></i><h3>Viajes recientes</h3></div>
+                <div id="conductorViajesRecientes"></div>
+              </section>
             </div>
           </div>
 
           <div id="dashboardClienteView" hidden>
-            <div class="module-header">
-              <div>
-                <h1 id="clienteDashboardSaludo">Hola</h1>
-                <p>Resumen de tus pedidos y envíos.</p>
-              </div>
-            </div>
-
-            <div class="stats-row" id="clienteDashboardStats"></div>
+            <!-- Encabezado e indicadores: js/cliente-dashboard.js -->
+            <section id="clienteHero"></section>
+            <div id="clienteDashboardStats"></div>
 
             <div class="dashboard-panel card" id="clienteDashboardMapaPanel">
               <div class="dashboard-panel-header"><i class="bi bi-truck"></i><h3>Tus envíos en ruta</h3></div>
@@ -372,147 +364,74 @@
                 <div id="clienteBarChart"></div>
               </article>
             </div>
-          </div>
-
-          <div id="dashboardSupervisorView" hidden>
-            <div class="module-header">
-              <div>
-                <h1 id="supervisorDashboardSaludo">Hola</h1>
-                <p>Resumen operativo para supervisión.</p>
-              </div>
-            </div>
 
             <div class="dashboard-cards-grid">
-              <article class="card dashboard-profile-card">
-                <div class="dashboard-profile-header">
-                  <div class="photo-upload dashboard-photo-upload">
-                    <div class="photo-preview" id="supervisorPerfilFotoPreview"><i class="bi bi-person"></i></div>
-                    <div class="photo-upload-actions">
-                      <label class="btn btn-ghost" for="supervisorPerfilFoto"><i class="bi bi-camera"></i> Cambiar foto</label>
-                      <input type="file" id="supervisorPerfilFoto" accept="image/*" />
-                    </div>
-                  </div>
-                  <div>
-                    <h3 id="supervisorPerfilNombre">—</h3>
-                    <span class="badge badge-info">Supervisor</span>
-                  </div>
-                </div>
-                <div class="dashboard-profile-fields">
-                  <div><i class="bi bi-person-badge"></i><span id="supervisorPerfilUsername">—</span></div>
-                  <div><i class="bi bi-envelope"></i><span id="supervisorPerfilCorreo">—</span></div>
-                  <div><i class="bi bi-patch-check"></i><span id="supervisorPerfilEntregasPendientes">—</span></div>
-                  <div><i class="bi bi-person-vcard"></i><span id="supervisorPerfilLicenciasVencidas">—</span></div>
-                </div>
-              </article>
-
-              <article class="card dashboard-chart-card">
-                <h3><i class="bi bi-truck"></i> Vehículos por estado</h3>
-                <div class="dashboard-donut-wrap">
-                  <div class="dashboard-donut" id="supervisorVehiculosDonut"></div>
-                  <div class="dashboard-donut-legend" id="supervisorVehiculosLegend"></div>
-                </div>
-              </article>
+              <section class="card dashboard-panel">
+                <div class="dashboard-panel-header"><i class="bi bi-clock-history"></i><div><h3>Tus últimos pedidos</h3><span class="dash-trend-total">Estado y novedades</span></div></div>
+                <div class="dash-pend-lista" id="clienteUltimosPedidos"></div>
+              </section>
+              <section class="card dashboard-panel">
+                <div class="dashboard-panel-header"><i class="bi bi-receipt"></i><div><h3>Facturas por pagar</h3><span class="dash-trend-total" id="clienteFacturasResumen"></span></div></div>
+                <div class="dash-pend-lista" id="clienteFacturasPendientes"></div>
+              </section>
             </div>
-
-            <div class="dashboard-cards-grid">
-              <article class="card dashboard-chart-card">
-                <h3><i class="bi bi-person-badge"></i> Conductores por estado</h3>
-                <div class="dashboard-donut-wrap">
-                  <div class="dashboard-donut" id="supervisorConductoresDonut"></div>
-                  <div class="dashboard-donut-legend" id="supervisorConductoresLegend"></div>
-                </div>
-              </article>
-
-              <article class="card dashboard-map-card">
-                <h3><i class="bi bi-geo"></i> Ecuador</h3>
-                <div class="dashboard-ecuador-map" id="supervisorEcuadorMap" aria-hidden="true"></div>
-              </article>
-            </div>
-
-            <div class="dashboard-cards-grid">
-              <article class="card dashboard-ring-card">
-                <h3><i class="bi bi-truck"></i> Flota disponible</h3>
-                <div id="supervisorFlotaRing"></div>
-              </article>
-              <article class="card dashboard-ring-card">
-                <h3><i class="bi bi-person-vcard"></i> Licencias vigentes</h3>
-                <div id="supervisorLicenciasRing"></div>
-              </article>
-            </div>
-
-            <div class="dashboard-panel card" id="supervisorTendenciaPanel">
-              <div class="dashboard-panel-header"><i class="bi bi-graph-up"></i><h3>Viajes de la operación · últimos 7 días</h3></div>
-              <div id="supervisorTendenciaChart"></div>
-            </div>
+            <section class="card dashboard-panel" id="clienteAnticiposPanel" hidden>
+              <div class="dashboard-panel-header"><i class="bi bi-cash-coin"></i><div><h3>Anticipos de tus viajes</h3><span class="dash-trend-total">Tu viaje sale cuando el anticipo mínimo está confirmado</span></div></div>
+              <div id="clienteAnticipos"></div>
+            </section>
           </div>
 
           <div id="dashboardMantenimientoView" hidden>
-            <div class="module-header">
-              <div>
-                <h1 id="mantenimientoDashboardSaludo">Hola</h1>
-                <p>Resumen de mantenimiento de la flota.</p>
+            <!-- Encabezado y agenda del taller: js/mantenimiento-dashboard.js -->
+            <section id="mantenimientoHero"></section>
+            <div id="mantenimientoStats"></div>
+
+            <div class="dash-row dash-row-a">
+              <section class="card dashboard-panel dash-agenda">
+                <div class="dash-trend-head">
+                  <div class="dashboard-panel-header"><i class="bi bi-calendar2-week"></i><div><h3>Agenda del taller</h3><span class="dash-trend-total" id="mantenimientoAgendaResumen">Servicios por hacer</span></div></div>
+                  <div class="dash-segmented" id="mantenimientoAgendaTabs" role="tablist">
+                    <button type="button" data-tab="vencidos" class="active">Vencidos</button>
+                    <button type="button" data-tab="semana">Esta semana</button>
+                  </div>
+                </div>
+                <div class="dash-pend-lista" id="mantenimientoAgenda"></div>
+              </section>
+
+              <div class="dash-side">
+                <article class="card dashboard-ring-card dash-ring">
+                  <h3><i class="bi bi-check2-circle"></i> Servicios al día</h3>
+                  <div id="mantenimientoAlDiaRing"></div>
+                  <p class="dashboard-ring-substat" id="mantenimientoSinPlan"></p>
+                </article>
+                <article class="card dashboard-chart-card">
+                  <h3><i class="bi bi-pie-chart"></i> Mantenimientos por tipo</h3>
+                  <div class="dashboard-donut-wrap">
+                    <div class="dashboard-donut" id="mantenimientoTipoDonut"></div>
+                    <div class="dashboard-donut-legend" id="mantenimientoTipoLegend"></div>
+                  </div>
+                </article>
               </div>
             </div>
 
-            <div class="dashboard-cards-grid">
-              <article class="card dashboard-profile-card">
-                <div class="dashboard-profile-header">
-                  <div class="photo-upload dashboard-photo-upload">
-                    <div class="photo-preview" id="mantenimientoPerfilFotoPreview"><i class="bi bi-person"></i></div>
-                    <div class="photo-upload-actions">
-                      <label class="btn btn-ghost" for="mantenimientoPerfilFoto"><i class="bi bi-camera"></i> Cambiar foto</label>
-                      <input type="file" id="mantenimientoPerfilFoto" accept="image/*" />
-                    </div>
-                  </div>
-                  <div>
-                    <h3 id="mantenimientoPerfilNombre">—</h3>
-                    <span class="badge badge-warning">Mantenimiento</span>
-                  </div>
+            <div class="dash-row dash-row-a">
+              <section class="card dashboard-panel">
+                <div class="dash-trend-head">
+                  <div class="dashboard-panel-header"><i class="bi bi-cash-stack"></i><div><h3>Gasto de mantenimiento por mes</h3><span class="dash-trend-total" id="mantenimientoGastoTotal"></span></div></div>
+                  <div class="dash-legend"><span><i style="background:#4f8f52"></i>Preventivo</span><span><i style="background:#e0803a"></i>Correctivo</span></div>
                 </div>
-                <div class="dashboard-profile-fields">
-                  <div><i class="bi bi-person-badge"></i><span id="mantenimientoPerfilUsername">—</span></div>
-                  <div><i class="bi bi-envelope"></i><span id="mantenimientoPerfilCorreo">—</span></div>
-                  <div><i class="bi bi-exclamation-triangle"></i><span id="mantenimientoPerfilVencidos">—</span></div>
-                  <div><i class="bi bi-cash-coin"></i><span id="mantenimientoPerfilCosto">—</span></div>
-                </div>
-              </article>
-
-              <article class="card dashboard-chart-card">
-                <h3><i class="bi bi-pie-chart"></i> Mantenimientos por tipo</h3>
-                <div class="dashboard-donut-wrap">
-                  <div class="dashboard-donut" id="mantenimientoTipoDonut"></div>
-                  <div class="dashboard-donut-legend" id="mantenimientoTipoLegend"></div>
-                </div>
-              </article>
-            </div>
-
-            <div class="dashboard-cards-grid">
-              <article class="card dashboard-ring-card">
-                <h3><i class="bi bi-truck"></i> Flota disponible</h3>
-                <div id="mantenimientoFlotaRing"></div>
-              </article>
-              <article class="card dashboard-ring-card">
-                <h3><i class="bi bi-check2-circle"></i> Servicios al día</h3>
-                <div id="mantenimientoAlDiaRing"></div>
-              </article>
-            </div>
-
-            <div class="dashboard-panel card" id="mantenimientoTendenciaPanel">
-              <div class="dashboard-panel-header"><i class="bi bi-graph-up"></i><h3>Mantenimientos de los últimos 6 meses</h3></div>
-              <div id="mantenimientoTendenciaChart"></div>
-            </div>
-
-            <div class="dashboard-cards-grid">
-              <div class="dashboard-panel card" id="mantenimientoCostosPanel">
-                <div class="dashboard-panel-header"><i class="bi bi-cash-stack"></i><h3>Vehículos con más costo de mantenimiento</h3></div>
+                <div class="mant-barras" id="mantenimientoGastoChart"></div>
+              </section>
+              <section class="card dashboard-panel" id="mantenimientoCostosPanel">
+                <div class="dashboard-panel-header"><i class="bi bi-truck"></i><h3>Vehículos con más gasto</h3></div>
                 <div id="mantenimientoCostos"></div>
-              </div>
-
-              <article class="card dashboard-map-card">
-                <h3><i class="bi bi-geo"></i> Ecuador</h3>
-                <div class="dashboard-ecuador-map" id="mantenimientoEcuadorMap" aria-hidden="true"></div>
-              </article>
+              </section>
             </div>
+
+            <section class="card dashboard-panel" id="mantenimientoTendenciaPanel">
+              <div class="dashboard-panel-header"><i class="bi bi-graph-up"></i><div><h3>Servicios registrados · últimos 6 meses</h3><span class="dash-trend-total">Preventivos y correctivos</span></div></div>
+              <div id="mantenimientoTendenciaChart"></div>
+            </section>
           </div>
         </section>
 
@@ -1091,6 +1010,19 @@
             </div>
           </div>
 
+          <div class="card mt-panel" id="proformasPanel">
+            <div class="mt-panel-head">
+              <div><h3><i class="bi bi-cash-coin"></i> Proformas y anticipos</h3><p>Lo que cada cliente adelantó antes del viaje. Confirma los pagos reportados y cobra los cheques.</p></div>
+              <select id="proformasFiltro" class="select-pill" aria-label="Filtrar proformas">
+                <option value="pendientes">Pagos por verificar o esperando anticipo</option>
+                <option value="Vigente">Todas las vigentes</option>
+                <option value="Facturada">Facturadas</option>
+                <option value="Anulada">Anuladas (saldo a favor)</option>
+              </select>
+            </div>
+            <div id="proformasLista"><div class="dashboard-empty">Cargando…</div></div>
+          </div>
+
           <div class="toolbar">
             <div class="toolbar-search"><i class="bi bi-search"></i><input id="facturasBuscar" type="search" placeholder="Buscar por número o cliente" /></div>
             <div class="toolbar-filters">
@@ -1116,6 +1048,12 @@
         <section class="module" id="module-mis-facturas" data-module="mis-facturas" hidden>
           <div class="module-header"><div><h1>Mis facturas</h1><p>Facturas de tus servicios de transporte, pagos registrados y saldo pendiente.</p></div></div>
           <div class="stats-row facturacion-stats" id="misFacturasStats"></div>
+          <div class="card mt-panel" id="misProformasPanel">
+            <div class="mt-panel-head">
+              <div><h3><i class="bi bi-cash-coin"></i> Proformas y anticipos</h3><p>Para que tu viaje salga, paga al menos el anticipo mínimo. Puedes combinar transferencias, depósitos o cheques de distintos bancos.</p></div>
+            </div>
+            <div id="misProformasLista"><div class="dashboard-empty">Cargando…</div></div>
+          </div>
           <div class="table-wrap card admin-table-card">
             <table class="report-table facturas-table">
               <thead><tr><th>Número</th><th>Emisión</th><th>Vence</th><th class="num">Total</th><th class="num">Saldo</th><th>Estado</th><th></th></tr></thead>
@@ -1383,7 +1321,7 @@
             <label for="vehiculoPlaca">Placa</label>
             <div class="input-wrap">
               <i class="bi bi-credit-card-2-front"></i>
-              <input type="text" id="vehiculoPlaca" placeholder="PBA-1234" />
+              <input type="text" id="vehiculoPlaca" style="text-transform:uppercase" autocapitalize="characters" maxlength="8" placeholder="ABC-1234" />
             </div>
             <span class="field-error"></span>
           </div>
@@ -1455,7 +1393,7 @@
             <label for="vehiculoAnio">Año</label>
             <div class="input-wrap">
               <i class="bi bi-calendar3"></i>
-              <input type="number" id="vehiculoAnio" placeholder="2022" />
+              <input type="number" id="vehiculoAnio" step="1" min="1980" placeholder="2022" />
             </div>
             <span class="field-error"></span>
           </div>
@@ -1495,7 +1433,7 @@
             <label for="vehiculoKilometraje">Kilometraje</label>
             <div class="input-wrap">
               <i class="bi bi-speedometer2"></i>
-              <input type="number" id="vehiculoKilometraje" min="0" placeholder="0" />
+              <input type="number" id="vehiculoKilometraje" step="1" max="3000000" min="0" placeholder="0" />
             </div>
             <span class="field-error"></span>
           </div>
@@ -1504,7 +1442,7 @@
             <label for="vehiculoCapacidad">Capacidad disponible</label>
             <div class="input-wrap weight-input">
               <i class="bi bi-box-seam"></i>
-              <input type="number" id="vehiculoCapacidad" min="0" step="0.01" placeholder="0" />
+              <input type="number" id="vehiculoCapacidad" max="220462" min="0" step="0.01" placeholder="0" />
               <select id="vehiculoCapacidadUnidad" aria-label="Unidad de capacidad">
                 <option value="kg">kg</option>
                 <option value="lb">lb</option>
@@ -1517,7 +1455,7 @@
             <label for="vehiculoObservaciones">Observaciones</label>
             <div class="input-wrap">
               <i class="bi bi-card-text"></i>
-              <input type="text" id="vehiculoObservaciones" placeholder="Observaciones opcionales" />
+              <input type="text" id="vehiculoObservaciones" maxlength="2000" placeholder="Observaciones opcionales" />
             </div>
           </div>
         </div>
@@ -1567,7 +1505,7 @@
             <label for="conductorNombres">Nombres completos</label>
             <div class="input-wrap">
               <i class="bi bi-person"></i>
-              <input type="text" id="conductorNombres" placeholder="Nombre y apellido" />
+              <input type="text" id="conductorNombres" maxlength="150" placeholder="Nombre y apellido" />
             </div>
             <span class="field-error"></span>
           </div>
@@ -1576,7 +1514,7 @@
             <label for="conductorIdentificacion">Identificación</label>
             <div class="input-wrap">
               <i class="bi bi-person-vcard"></i>
-              <input type="text" id="conductorIdentificacion" placeholder="Cédula o documento" inputmode="numeric" />
+              <input type="text" id="conductorIdentificacion" maxlength="10" placeholder="Cédula (10 dígitos)" inputmode="numeric" />
             </div>
             <span class="field-error"></span>
           </div>
@@ -1594,7 +1532,7 @@
             <label for="conductorCorreo">Correo (opcional)</label>
             <div class="input-wrap">
               <i class="bi bi-envelope"></i>
-              <input type="email" id="conductorCorreo" placeholder="correo@ejemplo.com" />
+              <input type="email" id="conductorCorreo" maxlength="120" placeholder="correo@ejemplo.com" />
             </div>
             <span class="field-error"></span>
           </div>
@@ -1603,7 +1541,7 @@
             <label for="conductorLicenciaNumero">N.º de licencia</label>
             <div class="input-wrap">
               <i class="bi bi-card-checklist"></i>
-              <input type="text" id="conductorLicenciaNumero" placeholder="Número de licencia" />
+              <input type="text" id="conductorLicenciaNumero" maxlength="40" placeholder="Número de licencia" />
             </div>
             <span class="field-error"></span>
           </div>
@@ -1676,7 +1614,7 @@
             <label for="conductorObservaciones">Observaciones</label>
             <div class="input-wrap">
               <i class="bi bi-card-text"></i>
-              <input type="text" id="conductorObservaciones" placeholder="Observaciones opcionales" />
+              <input type="text" id="conductorObservaciones" maxlength="2000" placeholder="Observaciones opcionales" />
             </div>
           </div>
         </div>
@@ -1709,7 +1647,7 @@
             <label for="clienteNombre">Nombre / razón social</label>
             <div class="input-wrap">
               <i class="bi bi-building"></i>
-              <input type="text" id="clienteNombre" placeholder="Nombre o razón social" />
+              <input type="text" id="clienteNombre" maxlength="150" placeholder="Nombre o razón social" />
             </div>
             <span class="field-error"></span>
           </div>
@@ -1747,7 +1685,7 @@
             <label for="clienteCorreo">Correo (opcional)</label>
             <div class="input-wrap">
               <i class="bi bi-envelope"></i>
-              <input type="email" id="clienteCorreo" placeholder="correo@ejemplo.com" />
+              <input type="email" id="clienteCorreo" maxlength="120" placeholder="correo@ejemplo.com" />
             </div>
             <span class="field-error"></span>
           </div>
@@ -1756,7 +1694,7 @@
             <label for="clienteDireccion">Dirección</label>
             <div class="input-wrap">
               <i class="bi bi-geo-alt"></i>
-              <input type="text" id="clienteDireccion" placeholder="Dirección completa" />
+              <input type="text" id="clienteDireccion" maxlength="255" placeholder="Dirección completa" />
             </div>
             <span class="field-error"></span>
           </div>
@@ -1765,7 +1703,7 @@
             <label for="clienteServicios">Servicios asociados (opcional)</label>
             <div class="input-wrap">
               <i class="bi bi-tags"></i>
-              <input type="text" id="clienteServicios" placeholder="Ej. Carga seca, Refrigerados" />
+              <input type="text" id="clienteServicios" maxlength="2000" placeholder="Ej. Carga seca, Refrigerados" />
             </div>
           </div>
 
@@ -1773,8 +1711,18 @@
             <label for="clienteObservaciones">Observaciones</label>
             <div class="input-wrap">
               <i class="bi bi-card-text"></i>
-              <input type="text" id="clienteObservaciones" placeholder="Observaciones opcionales" />
+              <input type="text" id="clienteObservaciones" maxlength="2000" placeholder="Observaciones opcionales" />
             </div>
+          </div>
+
+          <div class="field" id="fieldClienteAnticipo">
+            <label for="clientePorcentajeAnticipo">Anticipo mínimo para salir (%)</label>
+            <div class="input-wrap">
+              <i class="bi bi-percent"></i>
+              <input type="number" id="clientePorcentajeAnticipo" min="0" max="100" step="1" placeholder="50 (por defecto)" />
+            </div>
+            <small class="field-help">Vacío = 50%. 0 = cliente con crédito (sus viajes salen sin anticipo).</small>
+            <span class="field-error"></span>
           </div>
         </div>
 
@@ -1806,7 +1754,7 @@
             <label for="cargaDescripcion">Descripción</label>
             <div class="input-wrap">
               <i class="bi bi-card-text"></i>
-              <input type="text" id="cargaDescripcion" placeholder="Descripción de la mercancía" />
+              <input type="text" id="cargaDescripcion" maxlength="255" placeholder="Descripción de la mercancía" />
             </div>
             <span class="field-error"></span>
           </div>
@@ -1826,7 +1774,7 @@
             <label for="cargaTipo">Tipo de mercancía</label>
             <div class="input-wrap">
               <i class="bi bi-tag"></i>
-              <input type="text" id="cargaTipo" placeholder="Ej. Textiles, Alimentos..." />
+              <input type="text" id="cargaTipo" maxlength="60" placeholder="Ej. Textiles, Alimentos..." />
             </div>
             <span class="field-error"></span>
           </div>
@@ -1835,7 +1783,7 @@
             <label for="cargaPeso">Peso de la carga</label>
             <div class="input-wrap weight-input">
               <i class="bi bi-box-seam"></i>
-              <input type="number" id="cargaPeso" min="0" step="0.01" placeholder="0" />
+              <input type="number" id="cargaPeso" max="220462" min="0" step="0.01" placeholder="0" />
               <select id="cargaPesoUnidad" aria-label="Unidad de peso">
                 <option value="kg">kg</option>
                 <option value="lb">lb</option>
@@ -1884,7 +1832,7 @@
             <label for="cargaObservaciones">Observaciones</label>
             <div class="input-wrap">
               <i class="bi bi-card-text"></i>
-              <input type="text" id="cargaObservaciones" placeholder="Observaciones opcionales" />
+              <input type="text" id="cargaObservaciones" maxlength="2000" placeholder="Observaciones opcionales" />
             </div>
           </div>
         </div>
@@ -2004,8 +1952,23 @@
             <label for="viajeObservaciones">Observaciones</label>
             <div class="input-wrap">
               <i class="bi bi-card-text"></i>
-              <input type="text" id="viajeObservaciones" placeholder="Observaciones opcionales" />
+              <input type="text" id="viajeObservaciones" maxlength="2000" placeholder="Observaciones opcionales" />
             </div>
+          </div>
+
+          <div class="field field-span-2" id="fieldViajeValor">
+            <label for="viajeValorServicio">Valor del servicio (sin IVA) <span id="viajeValorObligatorio">*</span></label>
+            <div class="viaje-valor-row">
+              <div class="input-wrap">
+                <i class="bi bi-currency-dollar"></i>
+                <input type="number" id="viajeValorServicio" min="0.01" step="0.01" placeholder="Ej. 450.00" />
+              </div>
+              <button type="button" class="btn btn-ghost" id="viajeValorSugerido" title="Calcular un valor sugerido con los km de la ruta y el peso de la carga">
+                <i class="bi bi-magic"></i> Sugerir
+              </button>
+            </div>
+            <small class="field-help" id="viajeValorHint">Con este valor se genera la proforma. El viaje sale cuando el cliente paga el anticipo mínimo.</small>
+            <span class="field-error"></span>
           </div>
         </div>
 
@@ -2110,7 +2073,7 @@
             <label for="seguimientoUbicacion">Ubicación</label>
             <div class="input-wrap">
               <i class="bi bi-geo-alt"></i>
-              <input type="text" id="seguimientoUbicacion" placeholder="Ej. Km 45 vía Quito - Guayaquil" />
+              <input type="text" id="seguimientoUbicacion" maxlength="255" placeholder="Ej. Km 45 vía Quito - Guayaquil" />
             </div>
             <span class="field-error"></span>
           </div>
@@ -2119,7 +2082,7 @@
             <label for="seguimientoObservacion">Observación (opcional)</label>
             <div class="input-wrap">
               <i class="bi bi-card-text"></i>
-              <input type="text" id="seguimientoObservacion" placeholder="Observación opcional" />
+              <input type="text" id="seguimientoObservacion" maxlength="1000" placeholder="Observación opcional" />
             </div>
           </div>
         </div>
@@ -2193,7 +2156,7 @@
             <label for="mantenimientoKilometraje">Kilometraje</label>
             <div class="input-wrap">
               <i class="bi bi-speedometer2"></i>
-              <input type="number" id="mantenimientoKilometraje" min="0" placeholder="0" />
+              <input type="number" id="mantenimientoKilometraje" step="1" max="3000000" min="0" placeholder="0" />
             </div>
             <span class="field-error"></span>
           </div>
@@ -2202,7 +2165,7 @@
             <label for="mantenimientoCosto">Costo (USD)</label>
             <div class="input-wrap">
               <i class="bi bi-cash-coin"></i>
-              <input type="number" id="mantenimientoCosto" min="0" step="0.01" placeholder="0.00" />
+              <input type="number" id="mantenimientoCosto" max="1000000" min="0" step="0.01" placeholder="0.00" />
             </div>
             <span class="field-error"></span>
           </div>
@@ -2220,7 +2183,7 @@
             <label for="mantenimientoDescripcion">Descripción</label>
             <div class="input-wrap">
               <i class="bi bi-card-text"></i>
-              <input type="text" id="mantenimientoDescripcion" placeholder="Ej. Cambio de aceite y filtros" />
+              <input type="text" id="mantenimientoDescripcion" maxlength="255" placeholder="Ej. Cambio de aceite y filtros" />
             </div>
             <span class="field-error"></span>
           </div>
@@ -2318,12 +2281,12 @@
           </div>
           <div class="field">
             <label for="facturaDiasCredito">Días de crédito</label>
-            <div class="input-wrap"><i class="bi bi-calendar-event"></i><input type="number" id="facturaDiasCredito" min="0" max="365" step="1" value="30" /></div>
+            <div class="input-wrap"><i class="bi bi-calendar-event"></i><input type="number" id="facturaDiasCredito" min="0" max="365" step="1" value="30" /></div><span class="field-error"></span>
             <small class="field-help" id="facturaVenceTexto"></small>
           </div>
           <div class="field">
             <label for="facturaIva">IVA (%)</label>
-            <div class="input-wrap"><i class="bi bi-percent"></i><input type="number" id="facturaIva" min="0" max="100" step="0.01" value="15" /></div>
+            <div class="input-wrap"><i class="bi bi-percent"></i><input type="number" id="facturaIva" min="0" max="100" step="0.01" value="15" /></div><span class="field-error"></span>
           </div>
         </div>
 
@@ -2335,9 +2298,9 @@
           <div class="factura-rapida" id="facturaRapida" hidden>
             <label class="factura-todos"><input type="checkbox" id="facturaMarcarTodos" /> Marcar todos</label>
             <div class="factura-tarifa">
-              <div class="input-wrap"><i class="bi bi-signpost"></i><input type="number" id="facturaTarifaKm" min="0" step="0.01" placeholder="$ por km" aria-label="Tarifa por kilómetro" /></div>
+              <div class="input-wrap"><i class="bi bi-signpost"></i><input type="number" id="facturaTarifaKm" max="10000" min="0" step="0.01" placeholder="$ por km" aria-label="Tarifa por kilómetro" /></div>
               <span class="table-secondary">o</span>
-              <div class="input-wrap"><i class="bi bi-currency-dollar"></i><input type="number" id="facturaValorFijo" min="0" step="0.01" placeholder="Valor por viaje" aria-label="Valor fijo por viaje" /></div>
+              <div class="input-wrap"><i class="bi bi-currency-dollar"></i><input type="number" id="facturaValorFijo" max="1000000" min="0" step="0.01" placeholder="Valor por viaje" aria-label="Valor fijo por viaje" /></div>
               <button type="button" class="btn btn-ghost btn-sm" id="facturaAplicarTarifa"><i class="bi bi-magic"></i>Poner valor a los marcados</button>
             </div>
           </div>
@@ -2381,7 +2344,7 @@
         </div>
         <div class="abono-facturas" id="abonoFacturas"><div class="table-secondary">Elige un cliente para ver sus facturas con saldo.</div></div>
         <div class="form-grid">
-          <div class="field"><label for="abonoMonto">Monto *</label><div class="input-wrap"><i class="bi bi-currency-dollar"></i><input type="number" id="abonoMonto" min="0.01" step="0.01" /></div><span class="field-error"></span></div>
+          <div class="field"><label for="abonoMonto">Monto *</label><div class="input-wrap"><i class="bi bi-currency-dollar"></i><input type="number" id="abonoMonto" max="10000000" min="0.01" step="0.01" /></div><span class="field-error"></span></div>
           <div class="field"><label for="abonoFecha">Fecha</label><div class="input-wrap"><i class="bi bi-calendar"></i><input type="date" id="abonoFecha" /></div></div>
           <div class="field"><label for="abonoMetodo">Método *</label><div class="input-wrap"><i class="bi bi-wallet2"></i><select id="abonoMetodo"><option>Transferencia</option><option>Depósito</option><option>Cheque</option><option>Efectivo</option><option>Tarjeta</option></select></div></div>
           <div class="field"><label for="abonoReferencia">Referencia</label><div class="input-wrap"><i class="bi bi-hash"></i><input type="text" id="abonoReferencia" maxlength="120" placeholder="N.º de transferencia o cheque" /></div></div>
@@ -2458,7 +2421,7 @@
             <label for="pedidoDescripcion">Descripción</label>
             <div class="input-wrap">
               <i class="bi bi-card-text"></i>
-              <input type="text" id="pedidoDescripcion" placeholder="Descripción de la mercancía" />
+              <input type="text" id="pedidoDescripcion" maxlength="255" placeholder="Descripción de la mercancía" />
             </div>
             <span class="field-error"></span>
           </div>
@@ -2467,7 +2430,7 @@
             <label for="pedidoTipo">Tipo de mercancía</label>
             <div class="input-wrap">
               <i class="bi bi-tag"></i>
-              <input type="text" id="pedidoTipo" placeholder="Ej. Textiles, Alimentos..." />
+              <input type="text" id="pedidoTipo" maxlength="60" placeholder="Ej. Textiles, Alimentos..." />
             </div>
             <span class="field-error"></span>
           </div>
@@ -2476,7 +2439,7 @@
             <label for="pedidoPeso">Peso de la carga</label>
             <div class="input-wrap weight-input">
               <i class="bi bi-box-seam"></i>
-              <input type="number" id="pedidoPeso" min="0" step="0.01" placeholder="0" />
+              <input type="number" id="pedidoPeso" max="220462" min="0" step="0.01" placeholder="0" />
               <select id="pedidoPesoUnidad" aria-label="Unidad de peso">
                 <option value="kg">kg</option>
                 <option value="lb">lb</option>
@@ -2511,7 +2474,7 @@
             <label for="pedidoObservaciones">Observaciones</label>
             <div class="input-wrap">
               <i class="bi bi-card-text"></i>
-              <input type="text" id="pedidoObservaciones" placeholder="Observaciones opcionales" />
+              <input type="text" id="pedidoObservaciones" maxlength="2000" placeholder="Observaciones opcionales" />
             </div>
           </div>
         </div>
@@ -2595,7 +2558,7 @@
             <label for="misViajesEventoUbicacion">Ubicación</label>
             <div class="input-wrap">
               <i class="bi bi-geo-alt"></i>
-              <input type="text" id="misViajesEventoUbicacion" placeholder="Ej. Km 45 vía Quito - Guayaquil" />
+              <input type="text" id="misViajesEventoUbicacion" maxlength="255" placeholder="Ej. Km 45 vía Quito - Guayaquil" />
             </div>
             <span class="field-error"></span>
           </div>
@@ -2604,7 +2567,7 @@
             <label for="misViajesEventoObservacion">Observación (opcional)</label>
             <div class="input-wrap">
               <i class="bi bi-card-text"></i>
-              <input type="text" id="misViajesEventoObservacion" placeholder="Observación opcional" />
+              <input type="text" id="misViajesEventoObservacion" maxlength="1000" placeholder="Observación opcional" />
             </div>
           </div>
         </div>
@@ -2644,6 +2607,7 @@
   <script src="js/pedidos.js"></script>
   <script src="js/vendor/leaflet.js"></script>
   <script src="js/map-service.js"></script>
+  <script src="js/anticipos.js"></script>
   <script src="js/viajes.js"></script>
   <script src="js/mantenimientos.js"></script>
   <script src="js/mantenimiento-resumen.js"></script>
@@ -2654,10 +2618,10 @@
   <script src="js/guias.js"></script>
   <script src="js/reclamos.js"></script>
   <script src="js/dashboard.js"></script>
+  <script src="js/dashboard-pendientes.js"></script>
   <script src="js/mis-viajes.js"></script>
   <script src="js/conductor-dashboard.js"></script>
   <script src="js/cliente-dashboard.js"></script>
-  <script src="js/supervisor-dashboard.js"></script>
   <script src="js/mantenimiento-dashboard.js"></script>
   <script src="js/configuracion.js"></script>
   <script src="js/facturacion.js"></script>

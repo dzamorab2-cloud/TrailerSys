@@ -1,6 +1,7 @@
 package com.trailersys.backend.carga;
 
 import java.util.List;
+import com.trailersys.backend.common.Validacion;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +42,7 @@ public class CargaService {
 
     @Transactional
     public Carga crear(CargaRequest request) {
+        Validacion.rutaDistinta(request.origen(), request.destino());
         Cliente cliente = resolverCliente(request.clienteId());
         Carga carga = new Carga(request.descripcion(), cliente, request.tipo(), request.peso(),
                 request.origen(), request.destino(), request.estado(), request.observaciones());
@@ -69,6 +71,7 @@ public class CargaService {
 
     @Transactional
     public Carga actualizar(Long id, CargaRequest request) {
+        Validacion.rutaDistinta(request.origen(), request.destino());
         Carga carga = obtener(id);
         requerirPendiente(carga);
         Cliente cliente = resolverCliente(request.clienteId());

@@ -57,9 +57,10 @@ class SeguimientoControllerTest {
     }
 
     private Long crearVehiculo(String placa, String estado) throws Exception {
+        placa = com.trailersys.backend.CodigosPrueba.placa(placa);
         String vehiculo = """
                 {"placa":"%s","marca":"M","modelo":"M","tipo":"Camión","anio":2020,"color":"Rojo",
-                 "estado":"%s","kilometraje":0,"capacidad":0}
+                 "estado":"%s","kilometraje":0,"capacidad":10000}
                 """.formatted(placa, estado);
         String creado = mockMvc.perform(post("/api/vehiculos")
                         .header("Authorization", "Bearer " + tokenAdmin)
@@ -71,6 +72,7 @@ class SeguimientoControllerTest {
     }
 
     private Long crearConductor(String identificacion, String licenciaVencimiento) throws Exception {
+        identificacion = com.trailersys.backend.CodigosPrueba.cedula(identificacion);
         String conductor = """
                 {"nombres":"Conductor Seguimiento Test","identificacion":"%s","telefono":"0999999999",
                  "licenciaNumero":"LIC-1","licenciaCategoria":"Tipo E",
@@ -86,6 +88,7 @@ class SeguimientoControllerTest {
     }
 
     private Long crearCliente(String identificacion) throws Exception {
+        identificacion = com.trailersys.backend.CodigosPrueba.cedula(identificacion);
         String cliente = """
                 {"nombre":"Cliente Seguimiento Test","identificacion":"%s","estado":"Activo",
                  "telefono":"0999999999","direccion":"Direccion"}
@@ -151,7 +154,7 @@ class SeguimientoControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(evento))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.vehiculoPlaca").value("SEG-EVT-01"))
+                .andExpect(jsonPath("$.vehiculoPlaca").value(com.trailersys.backend.CodigosPrueba.placa("SEG-EVT-01")))
                 .andExpect(jsonPath("$.viajeOrigen").value("Origen Evento"))
                 .andReturn().getResponse().getContentAsString();
 
@@ -459,9 +462,9 @@ class SeguimientoControllerTest {
                 "2026-08-20T08:00:00", "En Curso");
 
         String vehiculoEnMantenimiento = """
-                {"placa":"SEG-ALERT-01","marca":"M","modelo":"M","tipo":"Camión","anio":2020,"color":"Rojo",
-                 "estado":"Mantenimiento","kilometraje":0,"capacidad":0}
-                """;
+                {"placa":"%s","marca":"M","modelo":"M","tipo":"Camión","anio":2020,"color":"Rojo",
+                 "estado":"Mantenimiento","kilometraje":0,"capacidad":10000}
+                """.formatted(com.trailersys.backend.CodigosPrueba.placa("SEG-ALERT-01"));
         mockMvc.perform(put("/api/vehiculos/" + vehiculoId)
                         .header("Authorization", "Bearer " + tokenAdmin)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -480,7 +483,7 @@ class SeguimientoControllerTest {
             if (texto.contains("licencia") && texto.contains("Conductor Seguimiento Test")) {
                 tieneLicenciaVencida = true;
             }
-            if (texto.contains("SEG-ALERT-01") && texto.contains("Mantenimiento")) {
+            if (texto.contains(com.trailersys.backend.CodigosPrueba.placa("SEG-ALERT-01")) && texto.contains("Mantenimiento")) {
                 tieneVehiculoMantenimiento = true;
             }
         }
@@ -533,7 +536,7 @@ class SeguimientoControllerTest {
 
         boolean encontrada = false;
         for (JsonNode alerta : objectMapper.readTree(alertas)) {
-            if (alerta.get("texto").asText().contains("SEG-ALERT-03")) {
+            if (alerta.get("texto").asText().contains(com.trailersys.backend.CodigosPrueba.placa("SEG-ALERT-03"))) {
                 encontrada = true;
             }
         }

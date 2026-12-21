@@ -1,13 +1,13 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
-const { uiLogin, irAlModulo, evidencia, uid, apiLogin, apiGet, limpiar } = require('./helpers');
+const { uiLogin, irAlModulo, evidencia, uid, apiLogin, apiGet, limpiar, placaUnica } = require('./helpers');
 
 const ADMIN_USER = 'admin';
 const ADMIN_PASS = 'admin1234';
 
 test.describe('Vehiculos', () => {
   test('CP-03 Crear vehiculo con datos validos aparece en la lista en estado Disponible', async ({ page, request }) => {
-    const placa = `E2E${uid()}`;
+    const placa = placaUnica();
     // Token de API aparte del login por UI, solo para poder borrar el
     // vehiculo creado al terminar (ver finally) - no interfiere con la
     // sesion de "page", que sigue siendo la del login real por UI.
@@ -50,7 +50,7 @@ test.describe('Vehiculos', () => {
   });
 
   test('CP-04 Crear vehiculo con anio invalido (1800) es rechazado y no se crea', async ({ page }) => {
-    const placa = `E2E${uid()}`;
+    const placa = placaUnica();
 
     await uiLogin(page, ADMIN_USER, ADMIN_PASS);
     await irAlModulo(page, 'vehiculos');

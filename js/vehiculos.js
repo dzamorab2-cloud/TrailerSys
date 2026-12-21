@@ -437,6 +437,7 @@
   function openForm(vehiculo) {
     clearFieldErrors();
     form.reset();
+    inputPlaca.dataset.original = "";
     actualizarModelos();
     selectEstado.value = "Disponible";
     selectCapacidadUnidad.value = "kg";
@@ -447,6 +448,7 @@
       modalTitle.textContent = "Editar vehículo";
       inputId.value = vehiculo.id;
       inputPlaca.value = vehiculo.placa;
+      inputPlaca.dataset.original = vehiculo.placa;
       inputMarca.value = vehiculo.marca;
       actualizarModelos(vehiculo.modelo);
       inputTipo.value = vehiculo.tipo;
@@ -526,7 +528,11 @@
       valid = false;
     }
 
-    if (!data.placa) fail("fieldVehiculoPlaca", "La placa es obligatoria.");
+    if (!data.placa) {
+      fail("fieldVehiculoPlaca", "La placa es obligatoria.");
+    } else if (data.placa !== (inputPlaca.dataset.original || "").toUpperCase() && !/^[A-Z]{3}-\d{3,4}$/.test(data.placa)) {
+      fail("fieldVehiculoPlaca", "Usa el formato ABC-1234 (3 letras, guion y 3 o 4 números).");
+    }
     if (!data.marca) fail("fieldVehiculoMarca", "La marca es obligatoria.");
     if (!data.modelo) fail("fieldVehiculoModelo", "El modelo es obligatorio.");
     if (!data.tipo) fail("fieldVehiculoTipo", "El tipo es obligatorio.");
@@ -538,11 +544,15 @@
     }
 
     if (data.kilometraje === "" || Number.isNaN(data.kilometraje) || data.kilometraje < 0) {
-      fail("fieldVehiculoKilometraje", "Ingresa un kilometraje válido.");
+      fail("fieldVehiculoKilometraje", "Ingresa un kilometraje válido (0 o más).");
+    } else if (data.kilometraje > 3000000) {
+      fail("fieldVehiculoKilometraje", "El kilometraje no puede superar 3.000.000 km.");
     }
 
-    if (data.capacidad === "" || Number.isNaN(data.capacidad) || data.capacidad < 0) {
-      fail("fieldVehiculoCapacidad", "Ingresa una capacidad válida.");
+    if (data.capacidad === "" || Number.isNaN(data.capacidad) || data.capacidad <= 0) {
+      fail("fieldVehiculoCapacidad", "Ingresa una capacidad mayor a 0.");
+    } else if (data.capacidad > 100000) {
+      fail("fieldVehiculoCapacidad", "La capacidad no puede superar 100.000 kg (220.462 lb).");
     }
 
     return valid;
@@ -554,7 +564,7 @@
     event.preventDefault();
 
     const data = {
-      placa: inputPlaca.value.trim(),
+      placa: inputPlaca.value.trim().toUpperCase(),
       marca: inputMarca.value.trim(),
       modelo: inputModelo.value.trim(),
       tipo: inputTipo.value.trim(),

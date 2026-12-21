@@ -1,6 +1,7 @@
 package com.trailersys.backend.vehiculo;
 
 import java.util.List;
+import com.trailersys.backend.common.Validacion;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,11 +37,12 @@ public class VehiculoService {
 
     @Transactional
     public Vehiculo crear(VehiculoRequest request) {
+        Validacion.placa(request.placa(), null);
         if (repository.existsByPlacaIgnoreCase(request.placa())) {
             throw new ConflictException("Ya existe un vehiculo con esta placa.");
         }
 
-        Vehiculo vehiculo = new Vehiculo(request.placa(), request.marca(), request.modelo(), request.tipo(),
+        Vehiculo vehiculo = new Vehiculo(Validacion.normalizarPlaca(request.placa()), request.marca(), request.modelo(), request.tipo(),
                 request.anio(), request.color(), request.estado(), request.kilometraje(), request.capacidad(),
                 request.observaciones(), request.foto());
         return repository.save(vehiculo);
@@ -49,6 +51,7 @@ public class VehiculoService {
     @Transactional
     public Vehiculo actualizar(Long id, VehiculoRequest request) {
         Vehiculo vehiculo = obtener(id);
+        Validacion.placa(request.placa(), vehiculo.getPlaca());
 
         repository.findByPlacaIgnoreCase(request.placa())
                 .filter(existente -> !existente.getId().equals(id))
@@ -56,7 +59,7 @@ public class VehiculoService {
                     throw new ConflictException("Ya existe un vehiculo con esta placa.");
                 });
 
-        vehiculo.setPlaca(request.placa());
+        vehiculo.setPlaca(Validacion.normalizarPlaca(request.placa()));
         vehiculo.setMarca(request.marca());
         vehiculo.setModelo(request.modelo());
         vehiculo.setTipo(request.tipo());

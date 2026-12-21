@@ -51,9 +51,10 @@ class MantenimientoReporteControllerTest {
     }
 
     private Long crearVehiculo(String token, String placa) throws Exception {
+        placa = com.trailersys.backend.CodigosPrueba.placa(placa);
         String vehiculo = """
                 {"placa":"%s","marca":"M","modelo":"M","tipo":"Camión","anio":2020,"color":"Rojo",
-                 "estado":"Disponible","kilometraje":0,"capacidad":0}
+                 "estado":"Disponible","kilometraje":0,"capacidad":10000}
                 """.formatted(placa);
         String creado = mockMvc.perform(post("/api/vehiculos")
                         .header("Authorization", "Bearer " + token)
@@ -92,8 +93,8 @@ class MantenimientoReporteControllerTest {
 
         String body = mockMvc.perform(get("/api/mantenimientos/reportes").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.costosPorVehiculo[?(@.placa == 'MNT-REP-01')].cantidad").value(2))
-                .andExpect(jsonPath("$.costosPorVehiculo[?(@.placa == 'MNT-REP-01')].costo").value(150.0))
+                .andExpect(jsonPath("$.costosPorVehiculo[?(@.placa == '" + com.trailersys.backend.CodigosPrueba.placa("MNT-REP-01") + "')].cantidad").value(2))
+                .andExpect(jsonPath("$.costosPorVehiculo[?(@.placa == '" + com.trailersys.backend.CodigosPrueba.placa("MNT-REP-01") + "')].costo").value(150.0))
                 .andReturn().getResponse().getContentAsString();
 
         // preventivos/correctivos/costoTotal son globales (toda la base de

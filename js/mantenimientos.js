@@ -305,6 +305,19 @@
   }
 
   btnNuevo.addEventListener("click", () => openForm(null));
+
+  // Dashboard de Mantenimiento -> agenda -> "Registrar servicio": abre el
+  // formulario con el vehiculo ya elegido (detail.vehiculo trae id, placa,
+  // marca y modelo) o vacio si no viene ninguno.
+  window.addEventListener("trailersys:nuevo-mantenimiento", async (e) => {
+    if (!trailersysCanManage(trailersysGetSession(), "mantenimientos")) return;
+    await openForm(null);
+    const v = e.detail?.vehiculo;
+    if (v?.id) {
+      vehiculoAutocomplete.seleccionar(v);
+      inputKilometraje.focus();
+    }
+  });
   btnCerrarModal.addEventListener("click", closeForm);
   btnCancelar.addEventListener("click", closeForm);
   modalOverlay.addEventListener("click", (event) => {
@@ -397,12 +410,18 @@
     if (!data.vehiculoId) fail("fieldMantenimientoVehiculo", "Selecciona un vehículo existente.");
     if (!data.fecha) fail("fieldMantenimientoFecha", "La fecha es obligatoria.");
 
-    if (data.kilometraje === "" || Number.isNaN(data.kilometraje) || data.kilometraje < 0) {
-      fail("fieldMantenimientoKilometraje", "Ingresa un kilometraje válido.");
+    if (data.kilometraje === "" || Number.isNaN(data.kilometraje) || data.kilometraje < 0 || !Number.isInteger(data.kilometraje)) {
+      fail("fieldMantenimientoKilometraje", "Ingresa un kilometraje válido (número entero, 0 o más).");
+    } else if (data.kilometraje > 3000000) {
+      fail("fieldMantenimientoKilometraje", "El kilometraje no puede superar 3.000.000 km.");
     }
 
     if (data.costo === "" || Number.isNaN(data.costo) || data.costo < 0) {
-      fail("fieldMantenimientoCosto", "Ingresa un costo válido.");
+      fail("fieldMantenimientoCosto", "Ingresa un costo válido (0 o más).");
+    } else if (data.costo > 1000000) {
+      fail("fieldMantenimientoCosto", "El costo no puede superar $1.000.000.");
+    } else if (Math.round(data.costo * 100) !== data.costo * 100 && Math.abs(Math.round(data.costo * 100) - data.costo * 100) > 1e-6) {
+      fail("fieldMantenimientoCosto", "Usa como máximo 2 decimales.");
     }
 
     if (!data.descripcion) fail("fieldMantenimientoDescripcion", "La descripción es obligatoria.");

@@ -342,11 +342,11 @@
 /* =========================================================
    Dashboard general (Administrador / Coordinador) - v2
    Encabezado de bienvenida, indicadores animados, tendencia con
-   periodos y mapa de rutas. Todo acotado a #dashboardGenericView para
-   no tocar los dashboards de los otros roles.
+   periodos y mapa de rutas. Acotado a #module-dashboard (el Dashboard de
+   todos los roles) para no tocar el resto de modulos.
    ========================================================= */
 
-#dashboardGenericView {
+#module-dashboard {
   --dash-gap: 18px;
 }
 
@@ -389,7 +389,7 @@
   margin-bottom: 2px;
 }
 
-#dashboardGenericView .dash-hero h1 {
+#module-dashboard .dash-hero h1 {
   font-size: 1.9rem;
   font-weight: 800;
   letter-spacing: -0.01em;
@@ -460,11 +460,11 @@
 }
 
 /* ---------- Indicadores ---------- */
-#dashboardGenericView .dash-stats {
+#module-dashboard .dash-stats {
   margin-bottom: var(--dash-gap);
 }
 
-#dashboardGenericView .dash-stat {
+#module-dashboard .dash-stat {
   position: relative;
   width: 100%;
   font: inherit;
@@ -478,9 +478,9 @@
   animation-delay: calc(var(--i, 0) * 60ms + 100ms);
 }
 
-#dashboardGenericView button.dash-stat { cursor: pointer; }
+#module-dashboard button.dash-stat { cursor: pointer; }
 
-#dashboardGenericView button.dash-stat:hover {
+#module-dashboard button.dash-stat:hover {
   transform: translateY(-3px);
   box-shadow: 0 12px 26px rgba(31, 60, 55, 0.12);
   border-color: var(--tone);
@@ -493,7 +493,7 @@
   transition: transform var(--transition);
 }
 
-#dashboardGenericView button.dash-stat:hover .stat-card-icon {
+#module-dashboard button.dash-stat:hover .stat-card-icon {
   transform: scale(1.08) rotate(-4deg);
 }
 
@@ -508,7 +508,7 @@
   transition: opacity var(--transition), transform var(--transition);
 }
 
-#dashboardGenericView button.dash-stat:hover .dash-stat-go {
+#module-dashboard button.dash-stat:hover .dash-stat-go {
   opacity: 1;
   transform: translateX(0);
   color: var(--tone);
@@ -545,12 +545,12 @@
 .dash-row-b { grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); }
 .dash-row-c { grid-template-columns: minmax(260px, 1fr) minmax(0, 2fr); }
 
-#dashboardGenericView .card {
+#module-dashboard .card {
   animation: dash-up 0.6s cubic-bezier(.2, .7, .2, 1) both;
   animation-delay: 0.25s;
 }
 
-#dashboardGenericView .availability-panel { margin-top: 0; }
+#module-dashboard .availability-panel { margin-top: 0; }
 
 .dash-side {
   display: flex;
@@ -692,7 +692,7 @@
   white-space: nowrap;
 }
 
-#dashboardGenericView .dash-map {
+#module-dashboard .dash-map {
   flex: 1;
   height: auto;
   min-height: 440px;
@@ -701,7 +701,7 @@
 }
 
 /* ---------- Alertas y proximos viajes ---------- */
-#dashboardGenericView .dash-alert {
+#module-dashboard .dash-alert {
   width: 100%;
   border: none;
   font: inherit;
@@ -711,13 +711,13 @@
   transition: transform var(--transition-fast), filter var(--transition-fast);
 }
 
-#dashboardGenericView .dash-alert:hover {
+#module-dashboard .dash-alert:hover {
   transform: translateX(3px);
   filter: brightness(0.97);
 }
 
-#dashboardGenericView .dash-alert .alert-text { flex: 1; }
-#dashboardGenericView .dash-alert .bi-chevron-right { margin-top: 0; opacity: 0.6; }
+#module-dashboard .dash-alert .alert-text { flex: 1; }
+#module-dashboard .dash-alert .bi-chevron-right { margin-top: 0; opacity: 0.6; }
 
 .dash-trip {
   display: flex;
@@ -752,22 +752,22 @@
   .dash-row-a,
   .dash-row-b,
   .dash-row-c { grid-template-columns: 1fr; }
-  #dashboardGenericView .dash-map { min-height: 380px; }
+  #module-dashboard .dash-map { min-height: 380px; }
 }
 
 @media (max-width: 600px) {
   .dash-hero { padding: 20px; }
-  #dashboardGenericView .dash-hero h1 { font-size: 1.5rem; }
+  #module-dashboard .dash-hero h1 { font-size: 1.5rem; }
   .dash-hero-actions { width: 100%; }
   .dash-hero-btn { flex: 1; justify-content: center; }
   .dash-map-chip { display: none; }
-  #dashboardGenericView .dash-map { min-height: 320px; }
+  #module-dashboard .dash-map { min-height: 320px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #dashboardGenericView *,
-  #dashboardGenericView *::before,
-  #dashboardGenericView *::after {
+  #module-dashboard *,
+  #module-dashboard *::before,
+  #module-dashboard *::after {
     animation-duration: 0.01ms !important;
     animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
@@ -1112,3 +1112,106 @@
 .dash-cobro-list dd { margin: 0; font-weight: 800; }
 .dash-cobro-list .is-pend dd { color: #b45309; }
 .dash-cobros > .btn { align-self: flex-start; }
+
+/* Grafica de area (dashboards por rol): puntos redondos en HTML sobre el SVG. */
+.area-chart { position: relative; height: 140px; margin: 14px 4px 0; }
+.area-chart .area-chart-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.area-chart-grid { stroke: var(--color-border, #e5e7eb); stroke-width: 1; stroke-dasharray: 3 4; }
+.area-chart-dot { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: #fff; border: 2px solid var(--c); box-sizing: border-box; cursor: default; }
+.area-chart-dot b { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); font-size: 0.7rem; font-weight: 600; color: var(--color-text); background: var(--color-surface, #fff); padding: 1px 5px; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.12); white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .15s; }
+.area-chart-dot:hover b, .area-chart-dot:focus b, .area-chart-dot.is-max b { opacity: 1; }
+.area-chart-dot:hover, .area-chart-dot:focus { background: var(--c); outline: none; }
+.area-chart-labels span { flex: 1; text-align: center; }
+.area-chart-labels span:first-child { text-align: left; }
+.area-chart-labels span:last-child { text-align: right; }
+
+/* Indicadores de los dashboards: caben 7 en una fila en escritorio. */
+#module-dashboard .dash-stats { grid-template-columns: repeat(auto-fit, minmax(min(132px, 100%), 1fr)); }
+.stat-card-detail { font-size: 0.72rem; color: var(--color-text-muted); margin-top: 2px; }
+
+/* ---------- Pendientes de hoy (js/dashboard-pendientes.js) ---------- */
+.dash-pendientes { margin-bottom: var(--dash-gap); }
+.dash-pendientes .dash-trend-head { flex-wrap: wrap; gap: 10px; }
+.dash-pend-count { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 4px; border-radius: 999px; background: var(--color-danger, #dc2626); color: #fff; font-size: 0.7rem; font-weight: 700; line-height: 18px; text-align: center; }
+.dash-pend-lista { display: flex; flex-direction: column; margin-top: 8px; }
+.dash-pend-item { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 11px 4px; border-bottom: 1px solid var(--color-border); }
+.dash-pend-item:last-child { border-bottom: 0; }
+.dash-pend-icon { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; font-size: 1.05rem; color: var(--tone); background: color-mix(in srgb, var(--tone) 14%, white); }
+.dash-pend-icon.tone-amber { --tone: #d97706; }
+.dash-pend-icon.tone-red { --tone: #dc2626; }
+.dash-pend-icon.tone-teal { --tone: #1f7a6c; }
+.dash-pend-icon.tone-blue { --tone: #2563eb; }
+.dash-pend-info { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dash-pend-info strong { font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-pend-info strong .bi { font-size: 0.75rem; opacity: 0.6; }
+.dash-pend-info span { font-size: 0.78rem; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-pend-item .badge { white-space: nowrap; }
+.dash-pend-item .btn { white-space: nowrap; }
+.dash-pend-mas { margin-top: 8px; align-self: flex-start; border: 0; background: none; color: var(--color-primary); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; padding: 4px 2px; }
+.dash-pend-mas:hover { text-decoration: underline; }
+.dash-hero-live.is-warning .dash-live-dot { background: #fbbf24; }
+.dash-hero-live.is-danger .dash-live-dot { background: #f87171; }
+@media (max-width: 760px) {
+  .dash-pend-item { grid-template-columns: 38px minmax(0, 1fr); }
+  .dash-pend-item .badge { grid-column: 2; justify-self: start; }
+  .dash-pend-item .btn { grid-column: 1 / -1; justify-self: stretch; }
+}
+
+/* ---------- Dashboard de Mantenimiento ---------- */
+.link-btn { border: 0; background: none; padding: 0; font: inherit; color: var(--color-primary); cursor: pointer; font-weight: 700; }
+.link-btn:hover { text-decoration: underline; }
+.mant-barras { display: flex; align-items: flex-end; gap: 8px; height: 250px; padding-top: 18px; }
+.mant-barra { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; }
+.mant-barra-col { width: 100%; max-width: 38px; display: flex; flex-direction: column; border-radius: 6px 6px 2px 2px; overflow: hidden; transition: filter .15s; }
+.mant-barra-col span { display: block; min-height: 0; }
+.mant-barra:hover .mant-barra-col { filter: brightness(1.08); }
+.mant-barra-valor { font-size: 0.66rem; color: var(--color-text-muted); white-space: nowrap; }
+.mant-barra-mes { font-size: 0.7rem; color: var(--color-text-muted); }
+.dash-rank-item { padding: 9px 0; border-bottom: 1px solid var(--color-border); }
+.dash-rank-item:last-child { border-bottom: 0; }
+.dash-rank-top { display: flex; justify-content: space-between; gap: 10px; font-size: 0.88rem; }
+.dash-rank-name { font-weight: 700; }
+.dash-rank-bar { height: 6px; margin: 6px 0 3px; border-radius: 999px; background: var(--color-border, #e5e7eb); overflow: hidden; }
+.dash-rank-bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #4f8f52, #1f7a6c); }
+.dash-rank-item small { color: var(--color-text-muted); font-size: 0.74rem; }
+.dashboard-donut-legend-item small { font-weight: 500; color: var(--color-text-muted); }
+@media (max-width: 760px) { .mant-barra-valor { display: none; } .mant-barras { gap: 4px; } }
+
+/* ---------- Mi jornada (Conductor) ---------- */
+.conductor-licencia-alerta { margin-bottom: var(--dash-gap); }
+.conductor-licencia-alerta p { margin: 2px 0 0; font-size: 0.85rem; }
+.cond-viaje { display: grid; grid-template-columns: 1fr; gap: 18px; margin-bottom: var(--dash-gap); }
+.cond-viaje.con-mapa { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+.cond-viaje-mapa { min-height: 320px; border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--color-border); }
+.cond-ruta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0 14px; font-size: 1.05rem; font-weight: 700; }
+.cond-ruta-punto { display: inline-flex; align-items: center; gap: 7px; }
+.cond-ruta-punto .bi { font-size: 0.7rem; color: #1f7a6c; }
+.cond-ruta-punto.destino .bi { font-size: 1rem; color: #dc2626; }
+.cond-ruta-flecha { color: var(--color-text-muted); }
+.cond-avance { padding: 12px 14px; border-radius: var(--radius-md); background: color-mix(in srgb, #2563eb 6%, white); border: 1px solid color-mix(in srgb, #2563eb 18%, white); margin-bottom: 14px; }
+.cond-avance-top { display: flex; justify-content: space-between; gap: 10px; font-size: 0.9rem; }
+.cond-avance-top span { color: var(--color-text-muted); }
+.cond-avance-bar { height: 10px; margin: 8px 0 6px; }
+.cond-avance-bar span { background: linear-gradient(90deg, #1f7a6c, #2563eb) !important; }
+.cond-avance small { color: var(--color-text-muted); font-size: 0.75rem; }
+.cond-datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin-bottom: 16px; }
+.cond-datos > div { display: grid; grid-template-columns: 20px 1fr; column-gap: 8px; align-items: start; min-width: 0; }
+.cond-datos i { grid-row: span 2; color: var(--color-primary); margin-top: 2px; }
+.cond-datos span { font-size: 0.72rem; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.03em; }
+.cond-datos strong { font-size: 0.9rem; overflow-wrap: anywhere; }
+.cond-acciones { display: flex; flex-wrap: wrap; gap: 10px; }
+.cond-reciente { width: 100%; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: 10px; }
+.cond-reciente:hover { background: var(--color-surface-alt, #f4f6f5); }
+.cond-reciente .badge { margin-right: 6px; }
+#dashboardConductorView .dashboard-cards-grid { margin-bottom: var(--dash-gap); }
+@media (max-width: 900px) {
+  .cond-viaje.con-mapa { grid-template-columns: 1fr; }
+  .cond-viaje-mapa { min-height: 260px; order: -1; }
+}
+@media (max-width: 600px) {
+  .cond-datos { grid-template-columns: 1fr; }
+  .cond-acciones .btn { flex: 1 1 100%; justify-content: center; min-height: 46px; font-size: 1rem; }
+  .cond-ruta { font-size: 1rem; }
+}
+#module-dashboard .dash-alert.is-info-only { cursor: default; transform: none; }
+#module-dashboard .dash-alert.is-info-only .bi-chevron-right { display: none; }

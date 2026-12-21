@@ -7,7 +7,9 @@
   // (403 silencioso para cliente) e inicializaria un mapa de Leaflet real
   // sobre un contenedor que jamas se muestra.
   const session = trailersysGetSession();
-  if (["conductor", "supervisor", "mantenimiento", "cliente"].includes(session?.role)) return;
+  // El Supervisor usa este Dashboard general (con su panel "Pendientes",
+  // js/dashboard-pendientes.js) desde que se rehizo el suyo propio.
+  if (["conductor", "mantenimiento", "cliente"].includes(session?.role)) return;
 
   const $ = (id) => document.getElementById(id);
   const stats = $("dashboardStats");
@@ -28,10 +30,17 @@
     const link = enlaceModulo(modulo);
     if (link) link.click();
   }
+  // navigation.js (que oculta los modulos que el rol no tiene) carga al
+  // final: se espera a que termine para decidir que botones mostrar. Antes
+  // el Coordinador veia "Reportes" aunque no tiene ese modulo.
   document.querySelectorAll(".dash-hero-btn[data-goto]").forEach((btn) => {
-    btn.hidden = !enlaceModulo(btn.dataset.goto);
     btn.addEventListener("click", () => irA(btn.dataset.goto));
   });
+  const ajustarBotonesHero = () => document.querySelectorAll(".dash-hero-btn[data-goto]").forEach((btn) => {
+    btn.hidden = !enlaceModulo(btn.dataset.goto);
+  });
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ajustarBotonesHero);
+  else setTimeout(ajustarBotonesHero, 0);
 
   // ---------- Encabezado de bienvenida ----------
   function renderHero(resumen) {
@@ -107,7 +116,12 @@
       if (d.mantenimientosVencidos) warnings.push(`<button type="button" class="alert-item level-warning dash-alert" data-goto="mantenimientos"><i class="bi bi-tools"></i><div class="alert-text"><strong>${num(d.mantenimientosVencidos)}</strong> servicios requieren atención.</div><i class="bi bi-chevron-right"></i></button>`);
       if (d.entregasPendientes) warnings.push(`<button type="button" class="alert-item level-info dash-alert" data-goto="seguimiento"><i class="bi bi-patch-check"></i><div class="alert-text"><strong>${num(d.entregasPendientes)}</strong> entregas esperan validación.</div><i class="bi bi-chevron-right"></i></button>`);
       alerts.innerHTML = warnings.length ? warnings.join("") : '<div class="alerts-empty"><i class="bi bi-check-circle"></i>No hay alertas críticas.</div>';
-      alerts.querySelectorAll("[data-goto]").forEach((el) => el.addEventListener("click", () => irA(el.dataset.goto)));
+      // Una alerta de un modulo que el rol no tiene (ej. Mantenimientos para
+      // Coordinador/Supervisor) se muestra solo como aviso, sin flecha.
+      alerts.querySelectorAll("[data-goto]").forEach((el) => {
+        if (!enlaceModulo(el.dataset.goto)) { el.classList.add("is-info-only"); el.disabled = true; return; }
+        el.addEventListener("click", () => irA(el.dataset.goto));
+      });
 
       trips.innerHTML = d.proximosViajes.length
         ? d.proximosViajes.map((v) => {
@@ -792,7 +806,7 @@
   const container = document.getElementById("dashboardDisponibilidad");
   const panel = document.getElementById("dashboardDisponibilidadPanel");
   const session = trailersysGetSession();
-  if (!["administrador", "coordinador"].includes(session?.role)) { panel.hidden = true; return; }
+  if (!["administrador", "coordinador", "supervisor"].includes(session?.role)) { panel.hidden = true; return; }
   const item = (icon, label, value, tone = "") => `<div class="availability-item ${tone}"><i class="bi ${icon}"></i><div><strong>${Number(value).toLocaleString("es-EC")}</strong><span>${label}</span></div></div>`;
   function renderAvailability() { trailersysApiRequest("GET", "/dashboard/disponibilidad").then((d) => {
     container.innerHTML = `

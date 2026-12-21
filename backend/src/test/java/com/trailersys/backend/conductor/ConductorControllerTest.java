@@ -56,9 +56,10 @@ class ConductorControllerTest {
     }
 
     private Long crearVehiculoDePrueba(String placa) throws Exception {
+        placa = com.trailersys.backend.CodigosPrueba.placa(placa);
         String vehiculo = """
                 {"placa":"%s","marca":"M","modelo":"M","tipo":"Camión","anio":2020,"color":"Rojo",
-                 "estado":"Disponible","kilometraje":0,"capacidad":0}
+                 "estado":"Disponible","kilometraje":0,"capacidad":10000}
                 """.formatted(placa);
 
         String creado = mockMvc.perform(post("/api/vehiculos")
@@ -80,7 +81,7 @@ class ConductorControllerTest {
     @Test
     void filtrarPorEstadoConLaEtiquetaQueUsaElFrontendFunciona() throws Exception {
         String conductor = """
-                {"nombres":"Conductor Filtro","identificacion":"CI-COND-FILTRO","telefono":"0999999999",
+                {"nombres":"Conductor Filtro","identificacion":"9820000001","telefono":"0999999999",
                  "licenciaNumero":"LIC-FILTRO","licenciaCategoria":"Tipo E",
                  "licenciaVencimiento":"2030-01-01","estado":"En Ruta"}
                 """;
@@ -109,7 +110,7 @@ class ConductorControllerTest {
         String conductor = """
                 {
                   "nombres": "Conductor Prueba",
-                  "identificacion": "CI-0001",
+                  "identificacion": "9820000002",
                   "telefono": "0999999999",
                   "correo": "conductor@trailersys.test",
                   "licenciaNumero": "LIC-999",
@@ -133,10 +134,10 @@ class ConductorControllerTest {
 
     private Long crearConductorConVehiculo(String sufijo, Long vehiculoId) throws Exception {
         String conductor = """
-                {"nombres":"Conductor %s","identificacion":"CI-%s","telefono":"0999999999",
+                {"nombres":"Conductor %s","identificacion":"%s","telefono":"0999999999",
                  "licenciaNumero":"LIC-%s","licenciaCategoria":"Tipo E",
                  "licenciaVencimiento":"2030-01-01","estado":"Disponible"%s}
-                """.formatted(sufijo, sufijo, sufijo, vehiculoId == null ? "" : ",\"vehiculoId\":" + vehiculoId);
+                """.formatted(sufijo, com.trailersys.backend.CodigosPrueba.cedula("CI-" + sufijo), sufijo, vehiculoId == null ? "" : ",\"vehiculoId\":" + vehiculoId);
         String creado = mockMvc.perform(post("/api/conductores")
                         .header("Authorization", "Bearer " + tokenAdmin)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -152,7 +153,7 @@ class ConductorControllerTest {
         crearConductorConVehiculo("DupA", vehiculoId);
 
         String conductorB = """
-                {"nombres":"Conductor DupB","identificacion":"CI-DupB","telefono":"0999999999",
+                {"nombres":"Conductor DupB","identificacion":"9820000003","telefono":"0999999999",
                  "licenciaNumero":"LIC-DupB","licenciaCategoria":"Tipo E",
                  "licenciaVencimiento":"2030-01-01","estado":"Disponible","vehiculoId":%d}
                 """.formatted(vehiculoId);
@@ -169,7 +170,7 @@ class ConductorControllerTest {
         Long conductorId = crearConductorConVehiculo("EditPropio", vehiculoId);
 
         String edicion = """
-                {"nombres":"Conductor Editado","identificacion":"CI-EditPropio","telefono":"0999999999",
+                {"nombres":"Conductor Editado","identificacion":"9820000004","telefono":"0999999999",
                  "licenciaNumero":"LIC-EditPropio","licenciaCategoria":"Tipo E",
                  "licenciaVencimiento":"2030-01-01","estado":"Disponible","vehiculoId":%d}
                 """.formatted(vehiculoId);
@@ -190,7 +191,7 @@ class ConductorControllerTest {
         Long conductorLibreId = crearConductorConVehiculo("Libre", vehiculoLibre);
 
         String edicion = """
-                {"nombres":"Conductor Libre","identificacion":"CI-Libre","telefono":"0999999999",
+                {"nombres":"Conductor Libre","identificacion":"9820000005","telefono":"0999999999",
                  "licenciaNumero":"LIC-Libre","licenciaCategoria":"Tipo E",
                  "licenciaVencimiento":"2030-01-01","estado":"Disponible","vehiculoId":%d}
                 """.formatted(vehiculoOcupado);
@@ -213,7 +214,7 @@ class ConductorControllerTest {
         Long vehiculoId = crearVehiculoDePrueba("CND-LIST");
 
         String conductor = """
-                {"nombres":"Conductor Listado","identificacion":"CI-LISTVEH","telefono":"0999999999",
+                {"nombres":"Conductor Listado","identificacion":"9820000006","telefono":"0999999999",
                  "licenciaNumero":"LIC-500","licenciaCategoria":"Tipo E",
                  "licenciaVencimiento":"2030-01-01","estado":"Disponible","vehiculoId":%d}
                 """.formatted(vehiculoId);
@@ -231,12 +232,12 @@ class ConductorControllerTest {
 
         String placaEncontrada = null;
         for (JsonNode nodo : objectMapper.readTree(listado)) {
-            if ("CI-LISTVEH".equals(nodo.get("identificacion").asText())) {
+            if ("9820000006".equals(nodo.get("identificacion").asText())) {
                 placaEncontrada = nodo.get("vehiculoPlaca").asText();
                 break;
             }
         }
-        assertThat(placaEncontrada).isEqualTo("CND-LIST");
+        assertThat(placaEncontrada).isEqualTo(com.trailersys.backend.CodigosPrueba.placa("CND-LIST"));
     }
 
     @Test
@@ -244,7 +245,7 @@ class ConductorControllerTest {
         String conductor = """
                 {
                   "nombres": "Conductor Prueba 2",
-                  "identificacion": "CI-0002",
+                  "identificacion": "9820000007",
                   "telefono": "0999999999",
                   "licenciaNumero": "LIC-998",
                   "licenciaCategoria": "Tipo E",
@@ -266,7 +267,7 @@ class ConductorControllerTest {
         String conductor = """
                 {
                   "nombres": "Conductor Prueba 3",
-                  "identificacion": "CI-0003",
+                  "identificacion": "9820000008",
                   "telefono": "0999999999",
                   "correo": "correo-invalido",
                   "licenciaNumero": "LIC-997",
@@ -286,7 +287,7 @@ class ConductorControllerTest {
     @Test
     void crearConIdentificacionDuplicadaDevuelveConflicto() throws Exception {
         String conductor = """
-                {"nombres":"Uno","identificacion":"CI-DUP","telefono":"0999999999",
+                {"nombres":"Uno","identificacion":"9820000009","telefono":"0999999999",
                  "licenciaNumero":"LIC-1","licenciaCategoria":"Tipo B",
                  "licenciaVencimiento":"2030-01-01","estado":"Disponible"}
                 """;
@@ -307,7 +308,7 @@ class ConductorControllerTest {
     @Test
     void licenciaVencidaSeMarcaComoTrueEnLaRespuesta() throws Exception {
         String conductor = """
-                {"nombres":"Con Licencia Vencida","identificacion":"CI-VENC","telefono":"0999999999",
+                {"nombres":"Con Licencia Vencida","identificacion":"9820000010","telefono":"0999999999",
                  "licenciaNumero":"LIC-2","licenciaCategoria":"Tipo B",
                  "licenciaVencimiento":"2020-01-01","estado":"Disponible"}
                 """;
@@ -341,7 +342,7 @@ class ConductorControllerTest {
     @Test
     void listadoIncluyeConductoresCreados() throws Exception {
         String conductor = """
-                {"nombres":"Listado Test","identificacion":"CI-LIST","telefono":"0999999999",
+                {"nombres":"Listado Test","identificacion":"9820000011","telefono":"0999999999",
                  "licenciaNumero":"LIC-3","licenciaCategoria":"Tipo B",
                  "licenciaVencimiento":"2030-01-01","estado":"Disponible"}
                 """;
@@ -359,7 +360,7 @@ class ConductorControllerTest {
 
         boolean encontrado = false;
         for (JsonNode nodo : objectMapper.readTree(listado)) {
-            if ("CI-LIST".equals(nodo.get("identificacion").asText())) {
+            if ("9820000011".equals(nodo.get("identificacion").asText())) {
                 encontrado = true;
                 break;
             }
@@ -377,7 +378,7 @@ class ConductorControllerTest {
         java.time.LocalDate hoy = java.time.LocalDate.now();
         java.time.LocalDate nacimiento = hoy.minusYears(30).minusDays(1);
         String conductor = """
-                {"nombres":"Con Fecha Nacimiento","identificacion":"CI-EDAD","telefono":"0999999999",
+                {"nombres":"Con Fecha Nacimiento","identificacion":"9820000012","telefono":"0999999999",
                  "licenciaNumero":"LIC-EDAD","licenciaCategoria":"Tipo B",
                  "licenciaVencimiento":"2030-01-01","estado":"Disponible","fechaNacimiento":"%s"}
                 """.formatted(nacimiento);
@@ -394,7 +395,7 @@ class ConductorControllerTest {
     @Test
     void sinFechaNacimientoLaEdadEsNula() throws Exception {
         String conductor = """
-                {"nombres":"Sin Fecha Nacimiento","identificacion":"CI-SINEDAD","telefono":"0999999999",
+                {"nombres":"Sin Fecha Nacimiento","identificacion":"9820000013","telefono":"0999999999",
                  "licenciaNumero":"LIC-SINEDAD","licenciaCategoria":"Tipo B",
                  "licenciaVencimiento":"2030-01-01","estado":"Disponible"}
                 """;

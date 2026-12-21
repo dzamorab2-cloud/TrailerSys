@@ -1,6 +1,6 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
-const { uid, apiLogin, apiGet, crearClienteConUsuario, uiLogin, irAlModulo, evidencia, limpiar } = require('./helpers');
+const { uid, apiLogin, apiGet, crearClienteConUsuario, uiLogin, irAlModulo, evidencia, limpiar, cedulaUnica } = require('./helpers');
 
 const ADMIN_USER = 'admin';
 const ADMIN_PASS = 'admin1234';
@@ -14,7 +14,7 @@ test.describe('Pedidos (autoservicio Cliente)', () => {
     const password = 'clave1234';
     const cliente = await crearClienteConUsuario(request, adminToken, {
       nombreCliente: `Cliente Pedido ${sufijo}`,
-      identificacionCliente: `IDPED${sufijo}`,
+      identificacionCliente: cedulaUnica(),
       username,
       password,
     });

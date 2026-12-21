@@ -1,6 +1,7 @@
 package com.trailersys.backend.viaje;
 
 import java.sql.Statement;
+import com.trailersys.backend.common.Validacion;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -31,6 +32,7 @@ import com.trailersys.backend.conductor.EstadoConductor;
 import com.trailersys.backend.viaje.dto.RutaDto;
 import com.trailersys.backend.viaje.dto.ViajeRequest;
 import org.springframework.security.access.AccessDeniedException;
+import com.trailersys.backend.anticipo.ProformaService;
 
 @Service
 public class ViajeService {
@@ -43,11 +45,12 @@ public class ViajeService {
     private final SeguimientoEventoRepository seguimientoEventoRepository;
     private final UsuarioRepository usuarioRepository;
     private final JdbcTemplate jdbc;
+    private final ProformaService proformaService;
 
     public ViajeService(ViajeRepository repository, VehiculoRepository vehiculoRepository,
                          ConductorRepository conductorRepository, ClienteRepository clienteRepository,
                          CargaRepository cargaRepository, SeguimientoEventoRepository seguimientoEventoRepository,
-                         UsuarioRepository usuarioRepository, JdbcTemplate jdbc) {
+                         UsuarioRepository usuarioRepository, JdbcTemplate jdbc, ProformaService proformaService) {
         this.repository = repository;
         this.vehiculoRepository = vehiculoRepository;
         this.conductorRepository = conductorRepository;
@@ -56,6 +59,7 @@ public class ViajeService {
         this.seguimientoEventoRepository = seguimientoEventoRepository;
         this.usuarioRepository = usuarioRepository;
         this.jdbc = jdbc;
+        this.proformaService = proformaService;
     }
 
     public List<Viaje> listar(EstadoViaje estado, String search) {
@@ -79,8 +83,28 @@ public class ViajeService {
         return repository.findFirstByCarga_IdOrderByIdDesc(cargaId);
     }
 
+    /** Uso interno (datos de demostracion): crea el viaje sin proforma. */
     @Transactional
     public Viaje crear(ViajeRequest request) {
+        return crear(request, null, false);
+    }
+
+    /**
+     * Alta desde la oficina: con el valor del servicio se crea la proforma del
+     * viaje, y el viaje solo puede salir cuando el anticipo minimo esta
+     * confirmado (ver ProformaService).
+     */
+    @Transactional
+    public Viaje crear(ViajeRequest request, String usuario) {
+        return crear(request, usuario, true);
+    }
+
+    private Viaje crear(ViajeRequest request, String usuario, boolean conProforma) {
+        if (conProforma && request.valorServicio() == null && proformaService.isExigirValor()
+                && esActivo(request.estado())) {
+            throw new IllegalArgumentException("Ingresa el valor del servicio: con él se genera la proforma del viaje.");
+        }
+        Validacion.rutaDistinta(request.origen(), request.destino());
         Cliente cliente = resolverCliente(request.clienteId());
         Carga carga = resolverCarga(request.cargaId());
         Vehiculo vehiculo = resolverVehiculo(request.vehiculoId());
@@ -99,7 +123,11 @@ public class ViajeService {
         aplicarRuta(viaje, request.ruta());
         viaje = repository.save(viaje);
 
+        if (conProforma && request.valorServicio() != null && esActivo(viaje.getEstado())) {
+            proformaService.crearParaViaje(viaje, request.valorServicio(), usuario);
+        }
         if (viaje.getEstado() == EstadoViaje.EN_CURSO) {
+            proformaService.verificarPuedeIniciar(viaje);
             registrarSalidaAutomatica(viaje);
         }
         sincronizarEstadoCarga(viaje);
@@ -109,7 +137,13 @@ public class ViajeService {
 
     @Transactional
     public Viaje actualizar(Long id, ViajeRequest request) {
+        return actualizar(id, request, null);
+    }
+
+    @Transactional
+    public Viaje actualizar(Long id, ViajeRequest request, String usuario) {
         Viaje viaje = obtener(id);
+        Validacion.rutaDistinta(request.origen(), request.destino());
         EstadoViaje estadoAnterior = viaje.getEstado();
         Carga cargaAnterior = viaje.getCarga();
         Vehiculo vehiculoAnterior = viaje.getVehiculo();
@@ -135,8 +169,13 @@ public class ViajeService {
         viaje.setObservaciones(request.observaciones());
         aplicarRuta(viaje, request.ruta());
 
+        proformaService.sincronizarConViaje(viaje, request.valorServicio(), usuario);
         if (estadoAnterior != EstadoViaje.EN_CURSO && viaje.getEstado() == EstadoViaje.EN_CURSO) {
+            proformaService.verificarPuedeIniciar(viaje);
             registrarSalidaAutomatica(viaje);
+        }
+        if (estadoAnterior != EstadoViaje.FINALIZADO && viaje.getEstado() == EstadoViaje.FINALIZADO) {
+            proformaService.alFinalizarViaje(viaje, usuario);
         }
         sincronizarEstadoCarga(viaje);
         liberarCargaSiCambio(cargaAnterior, carga);
@@ -161,6 +200,8 @@ public class ViajeService {
                 // deja en Programado (se reintenta en el proximo ciclo) en vez
                 // de arrancarlo igual y duplicar la asignacion.
                 .filter(v -> estaDisponible(v.getVehiculo(), v.getConductor(), v.getId()))
+                // Con proforma: espera hasta que el anticipo minimo este confirmado.
+                .filter(proformaService::puedeIniciar)
                 .forEach(viaje -> {
                     viaje.setEstado(EstadoViaje.EN_CURSO);
                     registrarSalidaAutomatica(viaje);
@@ -480,6 +521,8 @@ public class ViajeService {
         viaje.setEstado(EstadoViaje.FINALIZADO);
         sincronizarEstadoCarga(viaje);
         sincronizarEstadoVehiculoYConductor(viaje);
+        // La proforma del viaje (si tiene) se convierte en la factura final.
+        proformaService.alFinalizarViaje(viaje, username);
         return viaje;
     }
 
@@ -531,6 +574,7 @@ public class ViajeService {
         // 409 de restriccion de integridad referencial en cuanto el viaje
         // ya tiene aunque sea un evento (lo mas comun, ya que la simulacion
         // registra al menos la Salida automaticamente al arrancar).
+        proformaService.eliminarDeViaje(id);
         seguimientoEventoRepository.deleteByViajeId(id);
         repository.deleteById(id);
 

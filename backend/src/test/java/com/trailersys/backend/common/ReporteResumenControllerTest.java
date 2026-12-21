@@ -59,9 +59,10 @@ class ReporteResumenControllerTest {
     }
 
     private Long crearVehiculo(String placa) throws Exception {
+        placa = com.trailersys.backend.CodigosPrueba.placa(placa);
         String vehiculo = """
                 {"placa":"%s","marca":"M","modelo":"M","tipo":"Camión","anio":2020,"color":"Rojo",
-                 "estado":"Disponible","kilometraje":0,"capacidad":0}
+                 "estado":"Disponible","kilometraje":0,"capacidad":10000}
                 """.formatted(placa);
         String creado = mockMvc.perform(post("/api/vehiculos")
                         .header("Authorization", "Bearer " + tokenAdmin)
@@ -73,6 +74,7 @@ class ReporteResumenControllerTest {
     }
 
     private Long crearConductor(String identificacion) throws Exception {
+        identificacion = com.trailersys.backend.CodigosPrueba.cedula(identificacion);
         String conductor = """
                 {"nombres":"Conductor Resumen","identificacion":"%s","telefono":"0999999999",
                  "licenciaNumero":"LIC-%s","licenciaCategoria":"Tipo E",
@@ -88,6 +90,7 @@ class ReporteResumenControllerTest {
     }
 
     private Long crearCliente(String identificacion, String estado) throws Exception {
+        identificacion = com.trailersys.backend.CodigosPrueba.cedula(identificacion);
         String cliente = """
                 {"nombre":"Cliente Resumen","identificacion":"%s","estado":"%s",
                  "telefono":"0999999999","direccion":"Direccion"}

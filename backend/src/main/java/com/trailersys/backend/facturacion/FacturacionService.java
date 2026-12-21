@@ -15,6 +15,12 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.trailersys.backend.anticipo.Anticipo;
+import com.trailersys.backend.anticipo.AnticipoRepository;
+import com.trailersys.backend.anticipo.EstadoAnticipo;
+import com.trailersys.backend.anticipo.EstadoProforma;
+import com.trailersys.backend.anticipo.Proforma;
+import com.trailersys.backend.anticipo.ProformaRepository;
 import com.trailersys.backend.cliente.Cliente;
 import com.trailersys.backend.cliente.ClienteRepository;
 import com.trailersys.backend.common.ConflictException;
@@ -40,6 +46,9 @@ import com.trailersys.backend.viaje.ViajeRepository;
  *   puede estar en dos facturas vigentes (una anulada lo libera).
  * - Los pagos no pueden superar el saldo; al llegar a 0 la factura queda PAGADA.
  * - Una factura con pagos no se anula (habria que revertir el cobro primero).
+ * - Un viaje con proforma se factura por el valor de su proforma (mismo IVA) y
+ *   sus anticipos confirmados entran como pagos de la factura. Anular esa
+ *   factura (solo si no tiene pagos) devuelve la proforma a "Vigente".
  */
 @Service
 public class FacturacionService {
@@ -55,12 +64,15 @@ public class FacturacionService {
     private final ClienteRepository clienteRepository;
     private final ViajeRepository viajeRepository;
     private final UsuarioRepository usuarioRepository;
+    private final ProformaRepository proformaRepository;
+    private final AnticipoRepository anticipoRepository;
     private final BigDecimal ivaPorDefecto;
     private final int diasCreditoPorDefecto;
 
     public FacturacionService(FacturaRepository facturaRepository, DetalleFacturaRepository detalleRepository,
                               PagoRepository pagoRepository, ClienteRepository clienteRepository,
                               ViajeRepository viajeRepository, UsuarioRepository usuarioRepository,
+                              ProformaRepository proformaRepository, AnticipoRepository anticipoRepository,
                               @Value("${trailersys.facturacion.iva-porcentaje:15}") BigDecimal ivaPorDefecto,
                               @Value("${trailersys.facturacion.dias-credito:30}") int diasCreditoPorDefecto) {
         this.facturaRepository = facturaRepository;
@@ -69,6 +81,8 @@ public class FacturacionService {
         this.clienteRepository = clienteRepository;
         this.viajeRepository = viajeRepository;
         this.usuarioRepository = usuarioRepository;
+        this.proformaRepository = proformaRepository;
+        this.anticipoRepository = anticipoRepository;
         this.ivaPorDefecto = ivaPorDefecto;
         this.diasCreditoPorDefecto = diasCreditoPorDefecto;
     }
@@ -134,7 +148,29 @@ public class FacturacionService {
     public FacturaResponse crear(CrearFacturaRequest request, String usuario) {
         Cliente cliente = clienteRepository.findById(request.clienteId())
                 .orElseThrow(() -> new ResourceNotFoundException("Cliente no encontrado: " + request.clienteId()));
-        BigDecimal ivaPorcentaje = request.ivaPorcentaje() == null ? ivaPorDefecto : request.ivaPorcentaje();
+        // Viajes con proforma vigente: se facturan por el valor de la proforma y
+        // con su mismo IVA, para que los anticipos (calculados sobre ese total)
+        // nunca superen la factura.
+        List<Proforma> proformas = new java.util.ArrayList<>();
+        for (ItemFacturaRequest item : request.items()) {
+            proformaRepository.findByViaje_Id(item.viajeId())
+                    .filter(p -> p.getEstado() == EstadoProforma.VIGENTE)
+                    .ifPresent(proformas::add);
+        }
+        BigDecimal ivaProforma = null;
+        for (Proforma p : proformas) {
+            if (ivaProforma != null && ivaProforma.compareTo(p.getIvaPorcentaje()) != 0) {
+                throw new ConflictException("Las proformas de estos viajes tienen IVA distinto: factúralos por separado.");
+            }
+            ivaProforma = p.getIvaPorcentaje();
+        }
+        if (ivaProforma != null && request.ivaPorcentaje() != null
+                && request.ivaPorcentaje().compareTo(ivaProforma) != 0) {
+            throw new ConflictException("La proforma " + proformas.get(0).getNumero() + " se emitió con IVA "
+                    + ivaProforma.stripTrailingZeros().toPlainString() + "%: la factura debe usar el mismo IVA.");
+        }
+        BigDecimal ivaPorcentaje = ivaProforma != null ? ivaProforma
+                : request.ivaPorcentaje() == null ? ivaPorDefecto : request.ivaPorcentaje();
         int diasCredito = request.diasCredito() == null ? diasCreditoPorDefecto : request.diasCredito();
         LocalDate hoy = LocalDate.now();
 
@@ -159,7 +195,9 @@ public class FacturacionService {
             if (detalleRepository.existsByViaje_IdAndFactura_EstadoNot(viaje.getId(), EstadoFactura.ANULADA)) {
                 throw new ConflictException("El viaje #" + viaje.getId() + " ya está facturado.");
             }
-            BigDecimal monto = item.monto().setScale(2, RoundingMode.HALF_UP);
+            BigDecimal monto = proformas.stream().filter(p -> p.getViaje().getId().equals(viaje.getId()))
+                    .map(Proforma::getSubtotal).findFirst()
+                    .orElse(item.monto()).setScale(2, RoundingMode.HALF_UP);
             String descripcion = limpiar(item.descripcion());
             if (descripcion == null) {
                 descripcion = descripcionPorDefecto(viaje);
@@ -178,7 +216,50 @@ public class FacturacionService {
 
         factura = facturaRepository.save(factura);
         factura.setNumero(String.format("FAC-%06d", factura.getId()));
+        for (Proforma proforma : proformas) {
+            proforma.setFactura(factura);
+            proforma.setEstado(EstadoProforma.FACTURADA);
+            for (Anticipo anticipo : anticipoRepository.findByProforma_IdOrderByIdAsc(proforma.getId())) {
+                if (anticipo.getEstado() == EstadoAnticipo.CONFIRMADO && anticipo.getPago() == null) {
+                    aplicarAnticipo(factura, anticipo, usuario);
+                }
+            }
+        }
         return FacturaResponse.from(factura, hoy);
+    }
+
+    /** Factura final de una proforma (al finalizar su viaje). */
+    @Transactional
+    public FacturaResponse facturarProforma(Proforma proforma, String usuario) {
+        CrearFacturaRequest request = new CrearFacturaRequest(proforma.getCliente().getId(), null,
+                proforma.getIvaPorcentaje(), "Factura final de la proforma " + proforma.getNumero(),
+                List.of(new ItemFacturaRequest(proforma.getViaje().getId(), null, proforma.getSubtotal())));
+        return crear(request, usuario);
+    }
+
+    /**
+     * Convierte un anticipo confirmado en un pago de la factura (con su fecha,
+     * forma de pago, banco y comprobante). Si la factura ya no tiene saldo,
+     * no hace nada: el anticipo queda sin aplicar.
+     */
+    @Transactional
+    public void aplicarAnticipo(Factura factura, Anticipo anticipo, String usuario) {
+        if (factura == null || factura.getEstado() == EstadoFactura.ANULADA || factura.getSaldo().signum() <= 0) {
+            return;
+        }
+        BigDecimal monto = anticipo.getMonto().min(factura.getSaldo());
+        StringBuilder ref = new StringBuilder("Anticipo ").append(anticipo.getNumero());
+        if (anticipo.getBanco() != null) ref.append(" · ").append(anticipo.getBanco());
+        if (anticipo.getReferencia() != null) ref.append(" · Comp. ").append(anticipo.getReferencia());
+        String referencia = ref.length() > 120 ? ref.substring(0, 120) : ref.toString();
+        // persist directo (no merge en cascada desde la factura): el anticipo
+        // tiene que apuntar a la misma instancia del pago ya guardada.
+        Pago pago = pagoRepository.save(new Pago(factura, anticipo.getFecha(), monto, anticipo.getMetodo(),
+                referencia, usuario));
+        factura.agregarPago(pago);
+        factura.setSaldo(factura.getSaldo().subtract(monto));
+        factura.setEstado(factura.getSaldo().signum() == 0 ? EstadoFactura.PAGADA : EstadoFactura.PARCIAL);
+        anticipo.setPago(pago);
     }
 
     @Transactional
@@ -265,6 +346,11 @@ public class FacturacionService {
         factura.setEstado(EstadoFactura.ANULADA);
         factura.setMotivoAnulacion(request.motivo().trim());
         factura.setFechaAnulacion(LocalDateTime.now());
+        // La proforma vuelve a quedar por facturar (con sus anticipos intactos).
+        for (Proforma proforma : proformaRepository.findByFactura_Id(factura.getId())) {
+            proforma.setFactura(null);
+            proforma.reabrir();
+        }
         return FacturaResponse.from(facturaRepository.save(factura), LocalDate.now());
     }
 

@@ -88,8 +88,8 @@ class VehiculoControllerTest {
     @Test
     void filtrarPorEstadoConLaEtiquetaQueUsaElFrontendFunciona() throws Exception {
         String vehiculo = """
-                {"placa":"TST-FILTRO","marca":"M","modelo":"M","tipo":"Camión","anio":2020,
-                 "color":"Rojo","estado":"Fuera de Servicio","kilometraje":0,"capacidad":0}
+                {"placa":"TSF-0001","marca":"M","modelo":"M","tipo":"Camión","anio":2020,
+                 "color":"Rojo","estado":"Fuera de Servicio","kilometraje":0,"capacidad":10000}
                 """;
         mockMvc.perform(post("/api/vehiculos")
                         .header("Authorization", "Bearer " + tokenAdmin)
@@ -160,7 +160,7 @@ class VehiculoControllerTest {
     void crearConPlacaDuplicadaDevuelveConflicto() throws Exception {
         String vehiculo = """
                 {"placa":"DUP-0001","marca":"M","modelo":"M","tipo":"Camión","anio":2020,"color":"Rojo",
-                 "estado":"Disponible","kilometraje":0,"capacidad":0}
+                 "estado":"Disponible","kilometraje":0,"capacidad":10000}
                 """;
 
         mockMvc.perform(post("/api/vehiculos")
@@ -191,7 +191,7 @@ class VehiculoControllerTest {
 
         String nuevoVehiculo = """
                 {"placa":"XXX-0000","marca":"M","modelo":"M","tipo":"Camión","anio":2020,"color":"Rojo",
-                 "estado":"Disponible","kilometraje":0,"capacidad":0}
+                 "estado":"Disponible","kilometraje":0,"capacidad":10000}
                 """;
 
         mockMvc.perform(post("/api/vehiculos")

@@ -401,12 +401,17 @@
     if (!data.clienteId) fail("fieldCargaCliente", "Selecciona un cliente.");
     if (!data.tipo) fail("fieldCargaTipo", "El tipo de mercancía es obligatorio.");
 
-    if (data.peso === "" || Number.isNaN(data.peso) || data.peso < 0) {
-      fail("fieldCargaPeso", "Ingresa un peso válido.");
+    if (data.peso === "" || Number.isNaN(data.peso) || data.peso <= 0) {
+      fail("fieldCargaPeso", "Ingresa un peso mayor a 0.");
+    } else if (data.peso > 100000) {
+      fail("fieldCargaPeso", "El peso no puede superar 100.000 kg (220.462 lb).");
     }
 
     if (!data.origen) fail("fieldCargaOrigen", "El origen es obligatorio.");
     if (!data.destino) fail("fieldCargaDestino", "El destino es obligatorio.");
+    else if (data.origen && data.origen.toLowerCase() === data.destino.toLowerCase()) {
+      fail("fieldCargaDestino", "El destino debe ser distinto del origen.");
+    }
 
     return valid;
   }

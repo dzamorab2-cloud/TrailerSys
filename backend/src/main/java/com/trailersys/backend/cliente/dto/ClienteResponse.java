@@ -12,10 +12,11 @@ public record ClienteResponse(
         String correo,
         String direccion,
         String servicios,
-        String observaciones
+        String observaciones,
+        Integer porcentajeAnticipo
 ) {
     public static ClienteResponse from(Cliente c) {
         return new ClienteResponse(c.getId(), c.getNombre(), c.getIdentificacion(), c.getEstado(), c.getTelefono(),
-                c.getCorreo(), c.getDireccion(), c.getServicios(), c.getObservaciones());
+                c.getCorreo(), c.getDireccion(), c.getServicios(), c.getObservaciones(), c.getPorcentajeAnticipo());
     }
 }

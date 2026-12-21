@@ -71,6 +71,15 @@
   const inputFechaSalida = document.getElementById("viajeFechaSalida");
   const selectEstado = document.getElementById("viajeEstado");
   const inputObservaciones = document.getElementById("viajeObservaciones");
+  // Valor del servicio -> proforma del viaje (ver js/anticipos.js)
+  const inputValor = document.getElementById("viajeValorServicio");
+  const btnValorSugerido = document.getElementById("viajeValorSugerido");
+  const valorHint = document.getElementById("viajeValorHint");
+  const valorObligatorio = document.getElementById("viajeValorObligatorio");
+  const VALOR_HINT = valorHint.textContent;
+  let exigirValor = true;
+  let proformaEnEdicion = null;
+  const veAnticipos = () => Boolean(TRAILERSYS_ROLES[session?.role]?.modules.includes("facturacion"));
 
   const btnCalcularRuta = document.getElementById("viajeCalcularRuta");
   const rutaStatus = document.getElementById("viajeRutaStatus");
@@ -300,12 +309,15 @@
               <div class="mod-progress${atrasado ? " is-late" : ""}"><span style="width:${pct}%"></span></div>
               <span>${atrasado ? '<i class="bi bi-exclamation-triangle"></i> Ya debió llegar' : `${pct}%`}</span>
             </div>` : ""}
-          ${badges ? `<div class="vj-badges">${badges}</div>` : ""}
+          <div class="vj-badges"${badges ? "" : " hidden"}>${badges}</div>
         </div>
         <div class="item-actions">
           <button type="button" class="icon-btn" data-action="historial" data-id="${viaje.id}" title="Ver historial del viaje">
             <i class="bi bi-clock-history"></i>
           </button>
+          ${veAnticipos() ? `<button type="button" class="icon-btn" data-action="anticipo" data-id="${viaje.id}" title="Proforma y anticipos">
+            <i class="bi bi-cash-coin"></i>
+          </button>` : ""}
           <button type="button" class="icon-btn" data-action="guia" data-id="${viaje.id}" title="Ver e imprimir guía">
             <i class="bi bi-file-earmark-text"></i>
           </button>
@@ -644,10 +656,34 @@
     resultsCount.textContent = `${Number(pageMeta.totalElements).toLocaleString("es-EC")} viaje${pageMeta.totalElements === 1 ? "" : "s"}`;
     trailersysRenderPager(resultsCount, pageMeta, (page) => { currentPage = page; render(); });
     grid.innerHTML = filtrados.map((v, i) => renderCard(v, canManage, i)).join("");
+    pintarInsigniasAnticipo(filtrados);
     // Mantiene el viaje elegido si sigue en la pagina; si no, elige el
     // primero (preferentemente uno En Curso) para que el mapa nunca quede vacio.
     const sigue = filtrados.find((v) => String(v.id) === String(viajeSeleccionadoId));
     seleccionarViaje(sigue || filtrados.find((v) => v.estado === "En Curso") || filtrados[0], { centrar: !sigue });
+  }
+
+  async function pintarInsigniasAnticipo(viajes) {
+    if (!veAnticipos() || !viajes.length) return;
+    let resumen;
+    try {
+      resumen = await trailersysAnticipos.resumen(viajes.map((v) => v.id));
+    } catch {
+      return;
+    }
+    viajes.forEach((v) => {
+      const r = resumen[String(v.id)];
+      if (!r) return;
+      const card = grid.querySelector(`.vj-card[data-id="${v.id}"]`);
+      const cont = card && card.querySelector(".vj-badges");
+      if (!cont || cont.querySelector(".anticipo-insignia")) return;
+      cont.insertAdjacentHTML("afterbegin", trailersysAnticipos.insignia(r, v.estado));
+      const insignia = cont.querySelector(".anticipo-insignia");
+      insignia.dataset.action = "anticipo";
+      insignia.dataset.id = v.id;
+      insignia.setAttribute("role", "button");
+      cont.hidden = false;
+    });
   }
 
   // Origen/Destino son un <select> con las 65 ciudades del catalogo
@@ -672,6 +708,11 @@
     clearFieldErrors();
     form.reset();
     selectEstado.value = "Programado";
+    proformaEnEdicion = null;
+    inputValor.disabled = false;
+    btnValorSugerido.disabled = false;
+    valorHint.textContent = VALOR_HINT;
+    valorObligatorio.hidden = !exigirValor;
     vehiculoAutocomplete.ocultar();
     conductorAutocomplete.ocultar();
     clienteAutocomplete.ocultar();
@@ -703,6 +744,23 @@
       selectEstado.value = viaje.estado;
       inputObservaciones.value = viaje.observaciones || "";
       rutaCalculada = viaje.ruta || null;
+      valorObligatorio.hidden = true;
+      try {
+        proformaEnEdicion = veAnticipos() ? await trailersysApiRequest("GET", `/proformas/por-viaje/${viaje.id}`) : null;
+      } catch {
+        proformaEnEdicion = null;
+      }
+      if (proformaEnEdicion) {
+        inputValor.value = Number(proformaEnEdicion.subtotal).toFixed(2);
+        const editable = proformaEnEdicion.estado === "Vigente";
+        inputValor.disabled = !editable;
+        btnValorSugerido.disabled = !editable;
+        valorHint.textContent = editable
+          ? `Proforma ${proformaEnEdicion.numero}: total ${trailersysAnticipos.dinero(proformaEnEdicion.total)} con IVA, pagado ${trailersysAnticipos.dinero(proformaEnEdicion.pagadoConfirmado)}.`
+          : `Proforma ${proformaEnEdicion.numero} ${proformaEnEdicion.estado.toLowerCase()}: el valor ya no se puede cambiar.`;
+      } else {
+        valorHint.textContent = "Este viaje no tiene proforma. Si está Programado y le pones valor, se genera su proforma y su salida esperará el anticipo.";
+      }
     } else {
       modalTitle.textContent = "Nuevo viaje";
       inputId.value = "";
@@ -824,6 +882,17 @@
     if (!data.clienteId) fail("fieldViajeCliente", "Selecciona un cliente.");
     if (!data.origen) fail("fieldViajeOrigen", "El origen es obligatorio.");
     if (!data.destino) fail("fieldViajeDestino", "El destino es obligatorio.");
+    else if (data.origen && data.origen.toLowerCase() === data.destino.toLowerCase()) {
+      fail("fieldViajeDestino", "El destino debe ser distinto del origen.");
+    }
+    if (data.valorServicio != null && !(data.valorServicio > 0)) {
+      fail("fieldViajeValor", "El valor del servicio debe ser mayor a 0.");
+    } else if (data.valorServicio != null && Math.round(data.valorServicio * 100) / 100 !== data.valorServicio) {
+      fail("fieldViajeValor", "Usa como máximo 2 decimales.");
+    } else if (!inputId.value && exigirValor && data.valorServicio == null
+        && (data.estado === "Programado" || data.estado === "En Curso")) {
+      fail("fieldViajeValor", "Ingresa el valor del servicio: con él se genera la proforma.");
+    }
     if (!data.fechaSalida) {
       fail("fieldViajeFechaSalida", "La fecha de salida es obligatoria.");
     } else if (!inputId.value && new Date(data.fechaSalida) < new Date()) {
@@ -849,6 +918,7 @@
       estado: ESTADOS.includes(selectEstado.value) ? selectEstado.value : ESTADOS[0],
       observaciones: inputObservaciones.value.trim(),
       ruta: toApiRuta(rutaCalculada),
+      valorServicio: inputValor.disabled || inputValor.value === "" ? null : Number(inputValor.value),
     };
 
     if (!validate(data)) return;
@@ -879,7 +949,7 @@
 
   // --- Acciones sobre las tarjetas (editar / eliminar / mapa) ---
   grid.addEventListener("click", (event) => {
-    const button = event.target.closest("button[data-action]");
+    const button = event.target.closest("button[data-action], .anticipo-insignia[data-action]");
     if (!button) {
       const card = event.target.closest(".vj-card");
       const elegido = card && viajesCache.find((v) => String(v.id) === card.dataset.id);
@@ -894,6 +964,8 @@
       showViajeGuide(viaje).catch((error) => trailersysToast(error.message || "No se pudo generar la guía.", { type: "error" }));
     } else if (action === "historial") {
       openHistorial(viaje).catch((error) => { historialContent.innerHTML = `<div class="dashboard-empty">${escapeHtml(error.message)}</div>`; });
+    } else if (action === "anticipo") {
+      trailersysAnticipos.abrirPorViaje(viaje.id);
     } else if (action === "editar") {
       openForm(viaje);
     } else if (action === "mapa") {
@@ -1104,7 +1176,60 @@
     if (viaje) showViajeGuide(viaje).catch((error) => trailersysToast(error.message || "No se pudo generar la guía.", { type: "error" }));
   });
 
+  // Dashboard -> "Pendientes de hoy" -> "Crear viaje": abre el formulario
+  // con la carga ya elegida (origen, destino y cliente salen de ella); solo
+  // falta escoger camion, conductor y fecha.
+  window.addEventListener("trailersys:nuevo-viaje-desde-carga", async (e) => {
+    const carga = e.detail?.carga;
+    if (!carga || !trailersysCanManage(session, "viajes")) return;
+    await openForm(null);
+    if (!cargasCache.some((c) => String(c.id) === String(carga.id))) {
+      const completa = await trailersysApiRequest("GET", `/cargas/${carga.id}`).catch(() => null);
+      if (!completa) return;
+      cargasCache.push(completa);
+      const option = document.createElement("option");
+      option.value = completa.id;
+      option.textContent = `${completa.descripcion} (${completa.origen} → ${completa.destino})`;
+      selectCarga.appendChild(option);
+    }
+    selectCarga.value = String(carga.id);
+    selectCarga.dispatchEvent(new Event("change"));
+    inputVehiculoBuscar.focus();
+  });
+
+  btnValorSugerido.addEventListener("click", async () => {
+    if (!rutaCalculada) {
+      setFieldError("fieldViajeValor", "Primero calcula la ruta: el valor sugerido usa los km.");
+      return;
+    }
+    setFieldError("fieldViajeValor", "");
+    let pesoKg = null;
+    if (selectCarga.value) {
+      const carga = cargasCache.find((c) => String(c.id) === selectCarga.value)
+        || await trailersysApiRequest("GET", `/cargas/${selectCarga.value}`).catch(() => null);
+      pesoKg = carga?.peso ?? null;
+    }
+    try {
+      const params = new URLSearchParams({ km: rutaCalculada.distanciaKm.toFixed(1) });
+      if (pesoKg != null) params.set("pesoKg", pesoKg);
+      const s = await trailersysApiRequest("GET", `/proformas/sugerido?${params}`);
+      inputValor.value = Number(s.valor).toFixed(2);
+      valorHint.textContent = `Sugerido: ${s.detalle}. Puedes ajustarlo.`;
+    } catch (error) {
+      trailersysToast(error.message || "No se pudo calcular el valor sugerido.", { type: "error" });
+    }
+  });
+
+  document.addEventListener("trailersys:anticipos-cambio", () => {
+    if (document.getElementById("viajeGrid")?.offsetParent !== null) render();
+  });
+
   session = trailersysGetSession();
+  if (trailersysCanManage(session, "viajes") && veAnticipos()) {
+    trailersysApiRequest("GET", "/proformas/configuracion")
+      .then((c) => { exigirValor = c.exigirValor !== false; valorObligatorio.hidden = !exigirValor; })
+      .catch(() => {});
+  }
   render();
   renderIndicadores();
   window.addEventListener("trailersys:module-activated", (e) => {

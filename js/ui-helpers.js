@@ -612,46 +612,50 @@ function trailersysRenderMultiRing(container, datos) {
  * @param {{label:string, value:number}[]} puntos
  * @param {{color?:string}} [opts]
  */
-function trailersysRenderAreaChart(container, puntos, { color = "var(--color-primary)" } = {}) {
+function trailersysRenderAreaChart(container, puntos, { color = "var(--color-primary)", formato } = {}) {
+  // Linea + area con puntos redondos. El SVG se estira a lo ancho
+  // (preserveAspectRatio="none"), asi que los puntos y los valores van como
+  // HTML encima: si fueran <circle> se verian como ovalos aplastados.
   const escape = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmt = formato || ((v) => Number(v || 0).toLocaleString("es-EC"));
   if (!puntos.length) {
     container.innerHTML = '<p class="dashboard-empty">Sin datos todavía.</p>';
     return;
   }
-  const width = 100;
-  const height = 100;
-  const max = Math.max(1, ...puntos.map((p) => p.value));
-  const stepX = puntos.length > 1 ? width / (puntos.length - 1) : 0;
+  const max = Math.max(1, ...puntos.map((p) => Number(p.value) || 0));
   const coords = puntos.map((p, i) => ({
-    x: puntos.length > 1 ? i * stepX : width / 2,
-    y: height - 8 - (p.value / max) * (height - 20),
+    x: puntos.length > 1 ? (i / (puntos.length - 1)) * 100 : 50,
+    y: 92 - ((Number(p.value) || 0) / max) * 78,
   }));
-
-  let linea = `M ${coords[0].x.toFixed(1)},${coords[0].y.toFixed(1)}`;
+  // Curva que pasa por cada punto sin pasarse por arriba ni por abajo:
+  // controles a mitad de camino en X, a la altura de cada punto.
+  let linea = `M ${coords[0].x.toFixed(2)},${coords[0].y.toFixed(2)}`;
   for (let i = 1; i < coords.length; i++) {
-    const prev = coords[i - 1];
-    const cur = coords[i];
-    const midX = (prev.x + cur.x) / 2;
-    const midY = (prev.y + cur.y) / 2;
-    linea += ` Q ${prev.x.toFixed(1)},${prev.y.toFixed(1)} ${midX.toFixed(1)},${midY.toFixed(1)}`;
+    const a = coords[i - 1], b = coords[i], mx = (a.x + b.x) / 2;
+    linea += ` C ${mx.toFixed(2)},${a.y.toFixed(2)} ${mx.toFixed(2)},${b.y.toFixed(2)} ${b.x.toFixed(2)},${b.y.toFixed(2)}`;
   }
-  linea += ` L ${coords[coords.length - 1].x.toFixed(1)},${coords[coords.length - 1].y.toFixed(1)}`;
-  const area = `${linea} L ${coords[coords.length - 1].x.toFixed(1)},${height} L ${coords[0].x.toFixed(1)},${height} Z`;
+  const area = `${linea} L ${coords[coords.length - 1].x.toFixed(2)},100 L ${coords[0].x.toFixed(2)},100 Z`;
   const gradId = `areaGrad${Math.random().toString(36).slice(2, 9)}`;
+  const iMax = puntos.reduce((im, p, i) => ((Number(p.value) || 0) > (Number(puntos[im].value) || 0) ? i : im), 0);
+  const cada = puntos.length > 12 ? Math.ceil(puntos.length / 8) : 1;
 
   container.innerHTML = `
-    <svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" class="area-chart-svg">
-      <defs>
-        <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="${color}" stop-opacity="0.35"></stop>
-          <stop offset="100%" stop-color="${color}" stop-opacity="0"></stop>
-        </linearGradient>
-      </defs>
-      <path d="${area}" fill="url(#${gradId})" stroke="none"></path>
-      <path d="${linea}" fill="none" stroke="${color}" stroke-width="2.2" vector-effect="non-scaling-stroke"></path>
-      ${coords.map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2" fill="${color}"></circle>`).join("")}
-    </svg>
-    <div class="area-chart-labels">${puntos.map((p) => `<span>${escape(p.label)}</span>`).join("")}</div>`;
+    <div class="area-chart">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" class="area-chart-svg" aria-hidden="true">
+        <defs>
+          <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${color}" stop-opacity="0.30"></stop>
+            <stop offset="100%" stop-color="${color}" stop-opacity="0"></stop>
+          </linearGradient>
+        </defs>
+        ${[14, 40, 66, 92].map((y) => `<line x1="0" x2="100" y1="${y}" y2="${y}" class="area-chart-grid" vector-effect="non-scaling-stroke"></line>`).join("")}
+        <path d="${area}" fill="url(#${gradId})" stroke="none"></path>
+        <path d="${linea}" fill="none" stroke="${color}" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-linecap="round"></path>
+      </svg>
+      ${coords.map((c, i) => `<span class="area-chart-dot${i === iMax && puntos[i].value > 0 ? " is-max" : ""}" style="left:${c.x}%;top:${c.y}%;--c:${color}" tabindex="0"
+          title="${escape(puntos[i].label)}: ${escape(fmt(puntos[i].value))}"><b>${escape(fmt(puntos[i].value))}</b></span>`).join("")}
+    </div>
+    <div class="area-chart-labels">${puntos.map((p, i) => `<span>${i % cada === 0 || i === puntos.length - 1 ? escape(p.label) : ""}</span>`).join("")}</div>`;
 }
 
 const trailersysShowGuide = (function () {
@@ -700,3 +704,119 @@ const trailersysShowGuide = (function () {
     trailersysOpenModal(overlay);
   };
 })();
+
+/**
+ * Campos numericos sin negativos (los que tienen min="0" o mayor): no
+ * dejan escribir "-", "+" ni la "e" de notacion cientifica, y si se pega
+ * un valor negativo le quitan el signo. Los que tienen step="1" (enteros,
+ * como kilometraje o dias de credito) tampoco aceptan punto ni coma.
+ * Se aplica a todo el documento, incluidos los campos que se crean
+ * despues (lineas de la factura, formulario de pago).
+ */
+(function trailersysNumerosSinNegativos() {
+  const aplica = (el) => el instanceof HTMLInputElement && el.type === "number"
+    && el.hasAttribute("min") && Number(el.min) >= 0;
+  document.addEventListener("keydown", (e) => {
+    const el = e.target;
+    if (!aplica(el) || e.ctrlKey || e.metaKey) return;
+    const entero = el.getAttribute("step") === "1";
+    if (["-", "+", "e", "E"].includes(e.key) || (entero && [".", ","].includes(e.key))) e.preventDefault();
+  }, true);
+  document.addEventListener("input", (e) => {
+    const el = e.target;
+    if (!aplica(el)) return;
+    if (el.value.startsWith("-")) el.value = el.value.slice(1);
+  }, true);
+  document.addEventListener("paste", (e) => {
+    const el = e.target;
+    if (!aplica(el)) return;
+    const texto = (e.clipboardData || window.clipboardData)?.getData("text") || "";
+    const limpio = texto.replace(/[^\d.,]/g, "").replace(",", ".");
+    if (limpio !== texto) {
+      e.preventDefault();
+      el.value = limpio;
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  }, true);
+})();
+
+// ---------- Piezas comunes de los dashboards por rol ----------
+// Mismo encabezado verde e indicadores con icono que el Dashboard de
+// Administrador (clases dash-hero / dash-stat de css/dashboard.css), para
+// que Coordinador, Supervisor, Mantenimiento, Conductor y Cliente se vean
+// igual sin copiar el HTML en cada archivo.
+function trailersysModuloVisible(modulo) {
+  const link = document.querySelector(`.nav-link[data-module="${modulo}"]`);
+  return link && !link.hidden ? link : null;
+}
+
+function trailersysIrAModulo(modulo) {
+  const link = trailersysModuloVisible(modulo);
+  if (link) link.click();
+  return Boolean(link);
+}
+
+function trailersysSaludoHora() {
+  const h = new Date().getHours();
+  return h >= 5 && h < 12 ? "Buenos días" : h >= 12 && h < 19 ? "Buenas tardes" : "Buenas noches";
+}
+
+function trailersysFechaLarga() {
+  const f = new Date().toLocaleDateString("es-EC", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  return f.charAt(0).toUpperCase() + f.slice(1);
+}
+
+// acciones: [{ icono, texto, modulo?, onClick?, primario?, id? }] - una accion
+// con modulo solo se muestra si el rol tiene ese modulo en el menu.
+function trailersysRenderHero(el, { kicker, titulo, texto, live, acciones = [] }) {
+  const e = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const visibles = acciones.filter((a) => !a.modulo || trailersysModuloVisible(a.modulo));
+  el.classList.add("dash-hero");
+  el.innerHTML = `
+    <div class="dash-hero-text">
+      <span class="dash-hero-saludo">${e(kicker)}</span>
+      <h1>${e(titulo)}</h1>
+      <p><span>${e(texto)}</span>${live ? `<span class="dash-hero-live${live.tono ? ` is-${e(live.tono)}` : ""}"><span class="dash-live-dot"></span><span>${e(live.texto)}</span></span>` : ""}</p>
+    </div>
+    <div class="dash-hero-actions">${visibles.map((a, i) => `<button type="button" class="dash-hero-btn${a.primario ? " mod-hero-primary" : ""}" data-i="${i}"${a.id ? ` id="${e(a.id)}"` : ""}><i class="bi ${e(a.icono)}"></i> ${e(a.texto)}</button>`).join("")}</div>`;
+  el.querySelectorAll(".dash-hero-btn").forEach((btn) => {
+    const a = visibles[Number(btn.dataset.i)];
+    btn.addEventListener("click", () => (a.onClick ? a.onClick() : trailersysIrAModulo(a.modulo)));
+  });
+}
+
+// items: [{ icono, valor, etiqueta, detalle?, tono, modulo?, onClick?, alerta?, formato? }]
+function trailersysRenderStats(el, items) {
+  const e = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const reducir = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  el.classList.add("stats-row", "dash-stats");
+  el.innerHTML = items.map((it, i) => {
+    const navegable = Boolean(it.onClick || (it.modulo && trailersysModuloVisible(it.modulo)));
+    const tag = navegable ? 'button type="button"' : "div";
+    const fin = navegable ? "button" : "div";
+    const fmt = it.formato || ((v) => Number(v || 0).toLocaleString("es-EC"));
+    return `<${tag} class="stat-card dash-stat tone-${e(it.tono || "teal")}${it.alerta ? " is-alert" : ""}" data-i="${i}" style="--i:${i}">
+        <div class="stat-card-icon"><i class="bi ${e(it.icono)}"></i></div>
+        <div><div class="stat-card-value" data-i="${i}">${reducir || typeof it.valor !== "number" ? e(fmt(it.valor)) : e(fmt(0))}</div><div class="stat-card-label">${e(it.etiqueta)}</div>${it.detalle ? `<div class="stat-card-detail">${e(it.detalle)}</div>` : ""}</div>
+        ${navegable ? '<i class="bi bi-arrow-right-short dash-stat-go"></i>' : ""}
+      </${fin}>`;
+  }).join("");
+  el.querySelectorAll("button.dash-stat").forEach((btn) => {
+    const it = items[Number(btn.dataset.i)];
+    btn.addEventListener("click", () => (it.onClick ? it.onClick() : trailersysIrAModulo(it.modulo)));
+  });
+  if (reducir) return;
+  el.querySelectorAll(".stat-card-value").forEach((v) => {
+    const it = items[Number(v.dataset.i)];
+    if (typeof it.valor !== "number" || it.valor <= 0) return;
+    const fmt = it.formato || ((x) => Number(x || 0).toLocaleString("es-EC"));
+    const inicio = performance.now();
+    const paso = (ahora) => {
+      const t = Math.min(1, (ahora - inicio) / 800);
+      const val = it.valor * (1 - Math.pow(1 - t, 3));
+      v.textContent = fmt(Number.isInteger(it.valor) ? Math.round(val) : val);
+      if (t < 1) requestAnimationFrame(paso);
+    };
+    requestAnimationFrame(paso);
+  });
+}

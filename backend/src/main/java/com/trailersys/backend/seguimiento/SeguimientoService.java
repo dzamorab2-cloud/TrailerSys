@@ -211,8 +211,9 @@ public class SeguimientoService {
         // un canal de notificacion aparte.
         viajeRepository.findTop100ByEntregaConfirmadaTrueAndEntregaValidadaFalseOrderByFechaEntregaConfirmadaDesc().stream()
                 .forEach(v -> alertas.add(new AlertaDto("info", "bi-patch-check", String.format(
-                        "El conductor confirmó la llegada del viaje %s → %s el %s. Pendiente de validación del supervisor.",
-                        v.getOrigen(), v.getDestino(), v.getFechaEntregaConfirmada().format(FORMATO_FECHA)))));
+                        "El conductor confirmó la llegada del viaje %s → %s%s. Pendiente de validación del supervisor.",
+                        v.getOrigen(), v.getDestino(), v.getFechaEntregaConfirmada() == null ? ""
+                                : " el " + v.getFechaEntregaConfirmada().format(FORMATO_FECHA)))));
 
         // El panel es operativo, no un reporte histórico: devolver una muestra
         // prioritaria evita crear miles de nodos y ocultar el mapa bajo la lista.

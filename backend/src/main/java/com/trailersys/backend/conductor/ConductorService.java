@@ -1,6 +1,7 @@
 package com.trailersys.backend.conductor;
 
 import java.util.List;
+import com.trailersys.backend.common.Validacion;
 import java.util.Optional;
 
 import org.springframework.stereotype.Service;
@@ -45,6 +46,8 @@ public class ConductorService {
 
     @Transactional
     public Conductor crear(ConductorRequest request) {
+        Validacion.cedulaConductor(request.identificacion(), null);
+        Validacion.mayorDeEdad(request.fechaNacimiento());
         if (repository.existsByIdentificacionIgnoreCase(request.identificacion())) {
             throw new ConflictException("Ya existe un conductor con esta identificación.");
         }
@@ -60,6 +63,8 @@ public class ConductorService {
     @Transactional
     public Conductor actualizar(Long id, ConductorRequest request) {
         Conductor conductor = obtener(id);
+        Validacion.cedulaConductor(request.identificacion(), conductor.getIdentificacion());
+        Validacion.mayorDeEdad(request.fechaNacimiento());
 
         repository.findByIdentificacionIgnoreCase(request.identificacion())
                 .filter(existente -> !existente.getId().equals(id))

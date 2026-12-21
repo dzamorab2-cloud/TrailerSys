@@ -43,6 +43,14 @@ public class Cliente {
     @Column(columnDefinition = "TEXT")
     private String observaciones;
 
+    /**
+     * Porcentaje del valor del viaje que el cliente debe pagar por adelantado
+     * para que el viaje pueda salir. Null = el valor por defecto
+     * (trailersys.anticipo.porcentaje-minimo, 50%). 0 = cliente con credito.
+     */
+    @Column(name = "porcentaje_anticipo")
+    private Integer porcentajeAnticipo;
+
     protected Cliente() {
     }
 
@@ -124,5 +132,13 @@ public class Cliente {
 
     public void setObservaciones(String observaciones) {
         this.observaciones = observaciones;
+    }
+
+    public Integer getPorcentajeAnticipo() {
+        return porcentajeAnticipo;
+    }
+
+    public void setPorcentajeAnticipo(Integer porcentajeAnticipo) {
+        this.porcentajeAnticipo = porcentajeAnticipo;
     }
 }

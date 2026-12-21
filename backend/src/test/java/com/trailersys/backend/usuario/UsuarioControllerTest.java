@@ -61,6 +61,7 @@ class UsuarioControllerTest {
     }
 
     private Long crearCliente(String identificacion) throws Exception {
+        identificacion = com.trailersys.backend.CodigosPrueba.cedula(identificacion);
         String cliente = """
                 {"nombre":"Cliente %s","identificacion":"%s","estado":"Activo",
                  "telefono":"0999999999","direccion":"Direccion de prueba"}
@@ -75,6 +76,7 @@ class UsuarioControllerTest {
     }
 
     private Long crearConductor(String identificacion) throws Exception {
+        identificacion = com.trailersys.backend.CodigosPrueba.cedula(identificacion);
         String conductor = """
                 {"nombres":"Conductor %s","identificacion":"%s","telefono":"0999999999",
                  "licenciaNumero":"LIC-%s","licenciaCategoria":"Tipo E",

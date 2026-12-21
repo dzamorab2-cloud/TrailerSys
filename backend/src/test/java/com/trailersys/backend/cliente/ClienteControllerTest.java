@@ -103,7 +103,7 @@ class ClienteControllerTest {
     @Test
     void filtrarPorEstadoConLaEtiquetaQueUsaElFrontendFunciona() throws Exception {
         String cliente = """
-                {"nombre":"Cliente Filtro","identificacion":"CI-CLI-FILTRO","estado":"Activo",
+                {"nombre":"Cliente Filtro","identificacion":"9810000001","estado":"Activo",
                  "telefono":"022345566","direccion":"Direccion de prueba"}
                 """;
         mockMvc.perform(post("/api/clientes")
@@ -126,7 +126,7 @@ class ClienteControllerTest {
     @Test
     void crearConIdentificacionDuplicadaDevuelveConflicto() throws Exception {
         String cliente = """
-                {"nombre":"Uno","identificacion":"DUP-CLI","estado":"Activo",
+                {"nombre":"Uno","identificacion":"9810000002","estado":"Activo",
                  "telefono":"0999999999","direccion":"Direccion"}
                 """;
 
@@ -146,7 +146,7 @@ class ClienteControllerTest {
     @Test
     void crearConCorreoInvalidoDevuelve400() throws Exception {
         String cliente = """
-                {"nombre":"Cliente Correo Malo","identificacion":"CI-CORREO","estado":"Activo",
+                {"nombre":"Cliente Correo Malo","identificacion":"9810000003","estado":"Activo",
                  "telefono":"0999999999","correo":"no-es-un-correo","direccion":"Direccion"}
                 """;
 

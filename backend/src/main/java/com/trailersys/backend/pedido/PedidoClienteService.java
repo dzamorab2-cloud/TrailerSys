@@ -1,5 +1,7 @@
 package com.trailersys.backend.pedido;
 
+import com.trailersys.backend.common.Validacion;
+
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -79,6 +81,7 @@ public class PedidoClienteService {
 
     @Transactional
     public Carga crearPedido(String username, PedidoCargaRequest request) {
+        Validacion.rutaDistinta(request.origen(), request.destino());
         Cliente cliente = miCliente(username);
         Carga carga = new Carga(request.descripcion(), cliente, request.tipo(), request.peso(),
                 request.origen(), request.destino(), EstadoCarga.PENDIENTE, request.observaciones());
@@ -103,6 +106,7 @@ public class PedidoClienteService {
 
     @Transactional
     public Carga actualizarPedido(String username, Long cargaId, PedidoCargaRequest request) {
+        Validacion.rutaDistinta(request.origen(), request.destino());
         Carga carga = miCargaPendiente(username, cargaId);
         carga.setDescripcion(request.descripcion());
         carga.setTipo(request.tipo());

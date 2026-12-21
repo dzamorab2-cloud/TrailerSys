@@ -31,6 +31,8 @@
     const moduleName = link.dataset.module;
     if (!roleInfo.modules.includes(moduleName)) {
       link.hidden = true;
+      // El <li> tambien: si no, deja su hueco en el menu.
+      if (link.parentElement?.tagName === "LI") link.parentElement.hidden = true;
     }
   });
 
@@ -40,6 +42,7 @@
     if (!list) return;
     const hasVisibleLink = Array.from(list.querySelectorAll(".nav-link")).some((link) => !link.hidden);
     title.hidden = !hasVisibleLink;
+    list.hidden = !hasVisibleLink;
   });
 
   // --- Navegacion modular: solo el modulo seleccionado esta visible ---
