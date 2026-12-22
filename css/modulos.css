@@ -795,3 +795,50 @@ button.mod-stat:hover,
 .cliente-dashboard-mapa.is-vacio { height: auto; min-height: 0; background: transparent; overflow: visible; }
 .cliente-mapa-vacio { min-height: 0; padding: 28px 16px; border: 1px dashed var(--color-border); border-radius: var(--radius-sm); background: var(--color-bg); }
 .cliente-mapa-vacio .btn { margin-top: 6px; }
+
+/* ---- Documentos del camion (ficha) ---- */
+.ficha-docs { margin-bottom: 14px; }
+.ficha-docs h4 { justify-content: flex-start; }
+.ficha-docs-nuevo { margin-left: auto; }
+.ficha-docs .btn-icon {
+  display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px;
+  border: 1px solid var(--color-border); border-radius: 9px; background: var(--color-surface);
+  color: var(--color-text-muted); cursor: pointer; transition: background var(--transition), color var(--transition);
+}
+.ficha-docs .btn-icon:hover { background: var(--color-bg); color: var(--color-text); }
+.ficha-docs .btn-icon.btn-danger-text:hover { color: var(--color-danger); }
+.ficha-docs .btn-icon:disabled { opacity: 0.5; cursor: wait; }
+.ficha-doc-form { margin: 10px 0 4px; padding: 14px; border-radius: 12px; background: var(--color-bg); }
+.ficha-doc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px 12px; }
+.ficha-doc-grid .field { margin: 0; }
+.ficha-doc-grid .ficha-doc-obs { grid-column: 1 / -1; }
+.ficha-doc-acciones { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+@media (max-width: 600px) {
+  .ficha-docs-lista li { flex-wrap: wrap; }
+  .ficha-docs-lista .ficha-mant-der { width: 100%; justify-content: flex-end; }
+}
+
+/* ---------- Combustible (ficha del camion y Mantenimientos) ---------- */
+.ficha-comb-resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 10px 0; }
+.ficha-comb-resumen > div { background: var(--surface-muted, #f3f7f6); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+.ficha-comb-resumen span { font-size: .72rem; color: var(--text-muted, #6b7280); }
+.ficha-comb-resumen strong { font-size: .95rem; }
+.ficha-comb-lista { max-height: 340px; overflow-y: auto; }
+.ficha-comb-fila.is-anormal { background: rgba(232, 131, 58, .08); border-left: 3px solid #e8833a; padding-left: 8px; }
+.ficha-comb-alerta { display: block; color: #b45309; font-size: .78rem; margin-top: 2px; }
+.ficha-comb-rend { display: flex; flex-direction: column; align-items: flex-end; font-weight: 600; font-size: .85rem; white-space: nowrap; }
+.ficha-comb-rend small { font-weight: 400; color: var(--text-muted, #6b7280); font-size: .72rem; }
+.ficha-comb-cantidad { display: flex; gap: 6px; }
+.ficha-comb-cantidad input { flex: 1; min-width: 0; }
+.ficha-comb-cantidad select { width: auto; }
+.ficha-comb-total { display: block; padding: 9px 0; font-weight: 700; }
+.comb-flota { margin-bottom: 18px; }
+.comb-flota-stats { margin: 10px 0 14px; }
+.comb-flota-row { align-items: start; }
+.comb-flota .data-table td.num, .comb-flota .data-table th.num { text-align: right; white-space: nowrap; }
+.comb-flota .mt-item small { white-space: normal; }
+.ficha-comb-rend small { display: block; }
+.comb-flota-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 18px; }
+.comb-flota .data-table { width: 100%; font-size: .86rem; }
+.comb-flota .table-wrap { overflow-x: auto; }
+@media (max-width: 900px) { .comb-flota-row { grid-template-columns: 1fr; } }

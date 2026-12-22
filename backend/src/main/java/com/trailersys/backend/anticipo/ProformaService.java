@@ -402,6 +402,17 @@ public class ProformaService {
         return respuestas(proformaRepository.findByCliente_IdOrderByIdDesc(cliente.getId()));
     }
 
+    /** Una proforma del cliente de la cuenta (para su PDF); la de otro cliente "no existe". */
+    @Transactional(readOnly = true)
+    public ProformaResponse obtenerDeCliente(String username, Long proformaId) {
+        Cliente cliente = clienteDe(username);
+        Proforma proforma = buscar(proformaId);
+        if (!proforma.getCliente().getId().equals(cliente.getId())) {
+            throw new ResourceNotFoundException("Proforma no encontrada: " + proformaId);
+        }
+        return respuesta(proforma);
+    }
+
     @Transactional
     public ProformaResponse reportarPago(String username, Long proformaId, RegistrarAnticipoRequest request) {
         Cliente cliente = clienteDe(username);

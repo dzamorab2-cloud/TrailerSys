@@ -823,9 +823,20 @@
             <div class="card mt-panel">
               <div class="mt-panel-head">
                 <div><h3><i class="bi bi-cash-stack"></i> Gasto por mes</h3><p id="mantGastoSub">Últimos 12 meses</p></div>
-                <div class="dash-legend"><span><i class="dash-dot" style="--c:#1f7a6c"></i> Preventivo</span><span><i class="dash-dot" style="--c:#e8833a"></i> Correctivo</span></div>
+                <div class="dash-legend"><span><i class="dash-dot" style="--c:#1f7a6c"></i> Preventivo</span><span><i class="dash-dot" style="--c:#e8833a"></i> Correctivo</span><span><i class="dash-dot" style="--c:#4f7fd1"></i> Combustible</span></div>
               </div>
               <div id="mantGastoChart" class="dash-chart dash-bars"><div class="dashboard-empty">Cargando…</div></div>
+            </div>
+          </div>
+
+          <div class="card mt-panel comb-flota" id="combFlota" hidden>
+            <div class="mt-panel-head">
+              <div><h3><i class="bi bi-fuel-pump"></i> Combustible de la flota</h3><p>Rendimiento y costo por km de cada camión. Las cargas se registran en la ficha del camión.</p></div>
+            </div>
+            <div class="mod-stats comb-flota-stats" id="combFlotaStats"><div class="dashboard-empty">Cargando…</div></div>
+            <div class="mt-row comb-flota-row">
+              <div><h4 class="mt-subtitle"><i class="bi bi-truck"></i> Por camión</h4><div id="combFlotaVehiculos"></div></div>
+              <div><h4 class="mt-subtitle"><i class="bi bi-exclamation-triangle"></i> Consumos anormales (30 días)</h4><div id="combFlotaAnormales" class="mt-agenda"></div></div>
             </div>
           </div>
 
@@ -987,6 +998,7 @@
             <div class="dash-hero-actions">
               <button class="dash-hero-btn mod-hero-primary" id="btnNuevaFactura" hidden><i class="bi bi-plus-lg"></i>Nueva factura</button>
               <button class="dash-hero-btn" id="btnRegistrarAbono" hidden><i class="bi bi-cash-coin"></i>Registrar abono</button>
+              <button class="dash-hero-btn" id="btnReporteCobros" hidden><i class="bi bi-file-earmark-bar-graph"></i>Reporte de cobros</button>
             </div>
           </section>
           <div class="mod-stats facturacion-stats" id="facturacionStats"></div>
@@ -2625,11 +2637,13 @@
   <script src="js/mantenimiento-dashboard.js"></script>
   <script src="js/configuracion.js"></script>
   <script src="js/facturacion.js"></script>
+  <script src="js/reporte-cobros.js"></script>
   <script src="js/admin.js"></script>
   <script src="js/respaldos.js"></script>
   <script src="js/configuracion-tabs.js"></script>
   <script src="js/configuracion-resumen.js"></script>
   <script src="js/ficha.js"></script>
+  <script src="js/combustible.js"></script>
   <script src="js/notificaciones.js"></script>
   <script src="js/navigation.js"></script>
 </body>

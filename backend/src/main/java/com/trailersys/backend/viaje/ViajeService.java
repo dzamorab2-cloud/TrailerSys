@@ -47,10 +47,18 @@ public class ViajeService {
     private final JdbcTemplate jdbc;
     private final ProformaService proformaService;
 
+    private final com.trailersys.backend.vehiculo.documento.DocumentoVehiculoService documentoVehiculoService;
+
+    private final com.trailersys.backend.conductor.documento.DocumentoConductorService documentoConductorService;
+
     public ViajeService(ViajeRepository repository, VehiculoRepository vehiculoRepository,
                          ConductorRepository conductorRepository, ClienteRepository clienteRepository,
                          CargaRepository cargaRepository, SeguimientoEventoRepository seguimientoEventoRepository,
-                         UsuarioRepository usuarioRepository, JdbcTemplate jdbc, ProformaService proformaService) {
+                         UsuarioRepository usuarioRepository, JdbcTemplate jdbc, ProformaService proformaService,
+                         com.trailersys.backend.vehiculo.documento.DocumentoVehiculoService documentoVehiculoService,
+                         com.trailersys.backend.conductor.documento.DocumentoConductorService documentoConductorService) {
+        this.documentoVehiculoService = documentoVehiculoService;
+        this.documentoConductorService = documentoConductorService;
         this.repository = repository;
         this.vehiculoRepository = vehiculoRepository;
         this.conductorRepository = conductorRepository;
@@ -113,6 +121,9 @@ public class ViajeService {
             validarCarga(carga, cliente, null);
             validarDisponibilidad(vehiculo, conductor, null);
         }
+        // Los viajes de demostracion (uso interno, sin usuario) no pasan por aqui.
+        boolean autorizarDocs = conProforma && esActivo(request.estado())
+                && validarDocumentos(vehiculo, conductor, request.fechaSalida(), request.motivoDocumentosVencidos(), usuario);
 
         Viaje viaje = new Viaje(
                 vehiculo,
@@ -121,6 +132,9 @@ public class ViajeService {
                 carga,
                 request.origen(), request.destino(), request.fechaSalida(), request.estado(), request.observaciones());
         aplicarRuta(viaje, request.ruta());
+        if (autorizarDocs) {
+            viaje.autorizarDocumentosVencidos(request.motivoDocumentosVencidos().trim(), usuario);
+        }
         viaje = repository.save(viaje);
 
         if (conProforma && request.valorServicio() != null && esActivo(viaje.getEstado())) {
@@ -156,6 +170,16 @@ public class ViajeService {
         if (esActivo(request.estado())) {
             validarCarga(carga, cliente, id);
             validarDisponibilidad(vehiculo, conductor, id);
+        }
+        // Se revisan los documentos al activar el viaje o al cambiarle el camion,
+        // el conductor o la fecha (si ya estaba autorizado con los mismos, se respeta).
+        boolean mismosRecursos = vehiculoAnterior.getId().equals(vehiculo.getId())
+                && conductorAnterior.getId().equals(conductor.getId());
+        boolean revisarDocs = usuario != null && esActivo(request.estado())
+                && (!esActivo(estadoAnterior) || !mismosRecursos || !viaje.getFechaSalida().equals(request.fechaSalida()))
+                && !(mismosRecursos && viaje.getDocsAutorizadoPor() != null);
+        if (revisarDocs && validarDocumentos(vehiculo, conductor, request.fechaSalida(), request.motivoDocumentosVencidos(), usuario)) {
+            viaje.autorizarDocumentosVencidos(request.motivoDocumentosVencidos().trim(), usuario);
         }
 
         viaje.setVehiculo(vehiculo);
@@ -249,6 +273,51 @@ public class ViajeService {
      * a dos viajes activos (Programado/En Curso) al mismo tiempo. En
      * actualizar(), viajeIdActual excluye al propio viaje de la comparacion.
      */
+    /**
+     * Un viaje no se programa con documentos vencidos a la fecha de salida
+     * (SOAT, matricula, revision... del camion; licencia, certificado medico...
+     * del conductor). El administrador puede
+     * autorizarlo escribiendo el motivo, que queda guardado en el viaje.
+     * Devuelve true si hay vencidos y el administrador los autorizo.
+     */
+    private boolean validarDocumentos(Vehiculo vehiculo, Conductor conductor, LocalDateTime salida, String motivo,
+                                      String usuario) {
+        java.time.LocalDate fecha = salida == null || salida.toLocalDate().isBefore(java.time.LocalDate.now())
+                ? java.time.LocalDate.now() : salida.toLocalDate();
+        List<String> vencidos = new java.util.ArrayList<>();
+        List<String> delCamion = documentoVehiculoService.vencidosAl(vehiculo.getId(), fecha);
+        if (!delCamion.isEmpty()) {
+            vencidos.add("Camión " + vehiculo.getPlaca() + ": " + String.join(", ", delCamion));
+        }
+        List<String> delConductor = new java.util.ArrayList<>();
+        if (conductor.getLicenciaVencimiento() != null && conductor.getLicenciaVencimiento().isBefore(fecha)) {
+            delConductor.add("Licencia de conducir (venció "
+                    + conductor.getLicenciaVencimiento().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ")");
+        }
+        delConductor.addAll(documentoConductorService.vencidosAl(conductor.getId(), fecha));
+        if (!delConductor.isEmpty()) {
+            vencidos.add("Conductor " + conductor.getNombres() + ": " + String.join(", ", delConductor));
+        }
+        if (vencidos.isEmpty()) {
+            return false;
+        }
+        boolean esAdmin = usuario != null && usuarioRepository.findByUsernameIgnoreCase(usuario)
+                .map(u -> u.getRol() == com.trailersys.backend.usuario.Rol.ADMINISTRADOR).orElse(false);
+        String detalle = String.join(". ", vencidos) + ".";
+        if (motivo == null || motivo.isBlank()) {
+            throw new ConflictException("Hay documentos vencidos para la fecha de salida. " + detalle
+                    + (esAdmin ? " Renuévalos o autoriza el viaje escribiendo el motivo."
+                            : " Renuévalos o pide al administrador que autorice el viaje con un motivo."));
+        }
+        if (!esAdmin) {
+            throw new ConflictException("Solo el administrador puede autorizar un viaje con documentos vencidos. " + detalle);
+        }
+        if (motivo.trim().length() < 10) {
+            throw new IllegalArgumentException("Explica el motivo de la autorización (mínimo 10 caracteres).");
+        }
+        return true;
+    }
+
     private void validarCarga(Carga carga, Cliente cliente, Long viajeIdActual) {
         if (carga == null) {
             return;

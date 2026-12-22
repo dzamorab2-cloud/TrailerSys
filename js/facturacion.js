@@ -119,10 +119,24 @@
 
       <div class="modal-footer factura-acciones">
         ${!soloLectura && puedeAnular && f.estado !== "Anulada" && !f.pagos.length ? `<button type="button" class="btn btn-ghost btn-danger-text" id="facturaAnular"><i class="bi bi-slash-circle"></i>Anular</button>` : ""}
-        <button type="button" class="btn btn-ghost" id="facturaImprimir"><i class="bi bi-printer"></i>Imprimir / PDF</button>
+        <button type="button" class="btn btn-ghost" id="facturaImprimir"><i class="bi bi-printer"></i>Imprimir</button>
+        <button type="button" class="btn btn-primary" id="facturaPdf"><i class="bi bi-file-earmark-pdf"></i>Descargar PDF</button>
       </div>`;
 
     $("facturaImprimir").addEventListener("click", () => imprimirFactura(f));
+    $("facturaPdf").addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      try {
+        // El cliente solo puede bajar las suyas (/mis-facturas); la oficina, cualquiera.
+        const ruta = esCliente && !puedeVer ? `/mis-facturas/${f.id}/pdf` : `/facturas/${f.id}/pdf`;
+        await trailersysDescargarPdf(ruta, `Factura-${f.numero}.pdf`);
+      } catch (error) {
+        trailersysToast(error.message || "No se pudo generar el PDF.", { type: "error" });
+      } finally {
+        btn.disabled = false;
+      }
+    });
     $("facturaAnular")?.addEventListener("click", () => anularFactura(f));
     $("pagoForm")?.addEventListener("submit", (e) => registrarPago(e, f));
     trailersysOpenModal(detalleOverlay);

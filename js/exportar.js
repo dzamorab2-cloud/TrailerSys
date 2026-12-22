@@ -92,25 +92,44 @@ const trailersysExportar = (function () {
     return `<c r="${ref}" t="inlineStr"${s}><is><t xml:space="preserve">${xml(texto)}</t></is></c>`;
   }
 
-  function excel({ nombre, hoja = "Datos", titulo, headers, rows }) {
-    const filaInicio = titulo ? 3 : 1;
-    const anchos = headers.map((h, i) => Math.min(60, Math.max(10,
-      String(h).length + 2, ...rows.slice(0, 500).map((r) => String(r[i] ?? "").length + 2))));
-    const filas = [];
-    if (titulo) filas.push(`<row r="1"><c r="A1" t="inlineStr" s="3"><is><t>${xml(titulo)}</t></is></c></row>`);
-    filas.push(`<row r="${filaInicio}">${headers.map((h, i) => celda(h, `${columna(i)}${filaInicio}`, 1)).join("")}</row>`);
-    rows.forEach((r, k) => {
-      const n = filaInicio + 1 + k;
-      filas.push(`<row r="${n}">${r.map((v, i) => celda(v, `${columna(i)}${n}`, typeof v === "number" && !Number.isInteger(v) ? 2 : 0)).join("")}</row>`);
-    });
-    const ultima = `${columna(headers.length - 1)}${filaInicio + rows.length}`;
-    const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+  // Una hoja: { nombre, hoja, titulo, headers, rows }. Varias: { nombre, hojas: [{ hoja, titulo, headers, rows }] }.
+  function excel({ nombre, hoja = "Datos", titulo, headers, rows, hojas }) {
+    const lista = (hojas && hojas.length ? hojas : [{ hoja, titulo, headers, rows }])
+      .filter((h) => h.headers && h.headers.length);
+    const nombres = new Set();
+    const nombreHoja = (n) => {
+      let base = String(n || "Datos").replace(/[\\/?*[\]:]/g, " ").slice(0, 28) || "Datos";
+      let candidato = base;
+      for (let k = 2; nombres.has(candidato.toLowerCase()); k += 1) candidato = `${base} ${k}`;
+      nombres.add(candidato.toLowerCase());
+      return candidato;
+    };
+    const hojasXml = lista.map((h) => {
+      const filaInicio = h.titulo ? 3 : 1;
+      const datos = h.rows || [];
+      const anchos = h.headers.map((c, i) => Math.min(60, Math.max(10,
+        String(c).length + 2, ...datos.slice(0, 500).map((r) => String(r[i] ?? "").length + 2))));
+      const filas = [];
+      if (h.titulo) filas.push(`<row r="1"><c r="A1" t="inlineStr" s="3"><is><t>${xml(h.titulo)}</t></is></c></row>`);
+      filas.push(`<row r="${filaInicio}">${h.headers.map((c, i) => celda(c, `${columna(i)}${filaInicio}`, 1)).join("")}</row>`);
+      datos.forEach((r, k) => {
+        const n = filaInicio + 1 + k;
+        filas.push(`<row r="${n}">${r.map((v, i) => celda(v, `${columna(i)}${n}`, typeof v === "number" && !Number.isInteger(v) ? 2 : 0)).join("")}</row>`);
+      });
+      const ultimaFila = filaInicio + Math.max(datos.length, 1);
+      const ultima = `${columna(h.headers.length - 1)}${ultimaFila}`;
+      return {
+        nombre: xml(nombreHoja(h.hoja)),
+        filtro: `$A$${filaInicio}:$${columna(h.headers.length - 1)}$${ultimaFila}`,
+        xml: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <sheetViews><sheetView workbookViewId="0"><pane ySplit="${filaInicio}" topLeftCell="A${filaInicio + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
 <cols>${anchos.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols>
 <sheetData>${filas.join("")}</sheetData>
 <autoFilter ref="A${filaInicio}:${ultima}"/>
-</worksheet>`;
+</worksheet>`,
+      };
+    });
     const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00"/></numFmts>
@@ -121,17 +140,16 @@ const trailersysExportar = (function () {
 <cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
-    const hojaSegura = xml(hoja.replace(/[\\/?*[\]:]/g, " ").slice(0, 31));
     const blob = zip([
       { nombre: "[Content_Types].xml", contenido: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>` },
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${hojasXml.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>` },
       { nombre: "_rels/.rels", contenido: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
       { nombre: "xl/workbook.xml", contenido: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${hojaSegura}" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'${hojaSegura}'!$A$${filaInicio}:$${columna(headers.length - 1)}$${filaInicio + rows.length}</definedName></definedNames></workbook>` },
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${hojasXml.map((h, i) => `<sheet name="${h.nombre}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets><definedNames>${hojasXml.map((h, i) => `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${h.nombre}'!${h.filtro}</definedName>`).join("")}</definedNames></workbook>` },
       { nombre: "xl/_rels/workbook.xml.rels", contenido: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
-      { nombre: "xl/worksheets/sheet1.xml", contenido: sheet },
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${hojasXml.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${hojasXml.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
+      ...hojasXml.map((h, i) => ({ nombre: `xl/worksheets/sheet${i + 1}.xml`, contenido: h.xml })),
       { nombre: "xl/styles.xml", contenido: styles },
     ]);
     descargar(blob, `${nombre}-${hoyIso()}.xlsx`);

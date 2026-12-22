@@ -12,6 +12,9 @@ con datos reales y sin las cuentas de demostración.
 | Cuentas demo (`admin/admin1234`…) | Se crean en cada arranque | **No existen**. Se crea un administrador inicial desde `ADMIN_PASSWORD` |
 | Datos demo (vehículos, viajes…) | Se crean si la base está vacía | **No se crean** |
 | Simulación de viajes | Encendida (paradas y posición simuladas) | **Apagada**: el mapa muestra solo la ubicación que reporta el conductor |
+| Botón «Generar operación de demo» | Visible para el administrador | **Oculto y bloqueado** en el servidor (no crea viajes falsos) |
+| Datos de la empresa en los PDF | `TrailerSys · Ecuador` | Variables `EMPRESA_NOMBRE`, `EMPRESA_RUC`, `EMPRESA_DIRECCION`, `EMPRESA_TELEFONO`, `EMPRESA_CORREO` |
+| Tablas nuevas (proformas, documentos, combustible) | Las crea el backend al arrancar | También las crea el backend al arrancar; para una base con `ddl-auto=validate` están los scripts `database/15` a `17` |
 | Secretos (`JWT_SECRET`, `DB_PASSWORD`) | Tienen valores por defecto | **Obligatorios**: sin ellos la app no arranca |
 | `pg_dump` (respaldos) | Ruta de Windows | `/usr/bin/pg_dump`, ya incluido en la imagen Docker |
 

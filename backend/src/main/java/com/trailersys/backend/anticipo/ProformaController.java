@@ -26,6 +26,8 @@ import com.trailersys.backend.anticipo.dto.AnticipoDtos.ResumenAnticipo;
 import com.trailersys.backend.anticipo.dto.AnticipoDtos.SaldoAFavor;
 import com.trailersys.backend.anticipo.dto.AnticipoDtos.ValorSugerido;
 
+import com.trailersys.backend.facturacion.DocumentoPdfService;
+
 import jakarta.validation.Valid;
 
 /**
@@ -40,8 +42,17 @@ public class ProformaController {
 
     private final ProformaService service;
 
-    public ProformaController(ProformaService service) {
+    private final DocumentoPdfService pdfService;
+
+    public ProformaController(ProformaService service, DocumentoPdfService pdfService) {
         this.service = service;
+        this.pdfService = pdfService;
+    }
+
+    @GetMapping("/{id}/pdf")
+    public ResponseEntity<byte[]> pdf(@PathVariable Long id) {
+        ProformaResponse p = service.obtener(id);
+        return DocumentoPdfService.respuesta(pdfService.proforma(p), "Proforma-" + p.numero() + ".pdf");
     }
 
     @GetMapping

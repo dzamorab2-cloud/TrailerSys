@@ -2,6 +2,7 @@ package com.trailersys.backend.anticipo;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -26,6 +27,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import com.lowagie.text.pdf.PdfReader;
+import com.lowagie.text.pdf.parser.PdfTextExtractor;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.trailersys.backend.cliente.Cliente;
@@ -170,7 +173,192 @@ class ProformaAnticipoTest {
         return mockMvc.perform(post("/api/viajes/" + viajeId + "/finalizar").header("Authorization", "Bearer " + admin));
     }
 
+    /** Descarga un PDF y devuelve su texto (todas las paginas). */
+    private String textoPdf(String url, String tokenUsuario) throws Exception {
+        var resp = mockMvc.perform(get(url).header("Authorization", "Bearer " + tokenUsuario))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .contentType(MediaType.APPLICATION_PDF))
+                .andReturn().getResponse();
+        assertThat(resp.getHeader("Content-Disposition")).contains("attachment").contains(".pdf");
+        byte[] pdf = resp.getContentAsByteArray();
+        assertThat(new String(pdf, 0, 5, java.nio.charset.StandardCharsets.US_ASCII)).isEqualTo("%PDF-");
+        // Para revisar el diseno a ojo: -Dtrailersys.pdf.dir=<carpeta> guarda una copia.
+        String carpeta = System.getProperty("trailersys.pdf.dir");
+        if (carpeta != null) {
+            java.nio.file.Files.write(java.nio.file.Path.of(carpeta, url.replaceAll("[^A-Za-z0-9]+", "_") + ".pdf"), pdf);
+        }
+        PdfReader reader = new PdfReader(pdf);
+        try {
+            StringBuilder sb = new StringBuilder();
+            PdfTextExtractor extractor = new PdfTextExtractor(reader);
+            for (int i = 1; i <= reader.getNumberOfPages(); i++) sb.append(extractor.getTextFromPage(i)).append('\n');
+            return sb.toString();
+        } finally {
+            reader.close();
+        }
+    }
+
     // ------------------------------------------------------------ pruebas
+
+    @Test
+    void laCampanaAvisaALaOficinaDeLosPagosPorVerificarYAlClienteSiSeLosConfirmanORechazan() throws Exception {
+        Cliente c = cliente(null);
+        ViajeCreado v = programar(c, "1000");
+        long pid = proforma(v.id()).get("id").asLong();
+        String tokenCliente = token("clinotif" + c.getId(), Rol.CLIENTE, c, null);
+        String pago = "{\"monto\":%s,\"metodo\":\"Transferencia\",\"banco\":\"Produbanco\",\"referencia\":\"TRX-%d\"}";
+        long primero = idAnticipo(mockMvc.perform(post("/api/mis-proformas/" + pid + "/pagos")
+                .header("Authorization", "Bearer " + tokenCliente).contentType(MediaType.APPLICATION_JSON)
+                .content(pago.formatted("200", 1))).andExpect(status().isCreated()), 0);
+        long segundo = idAnticipo(mockMvc.perform(post("/api/mis-proformas/" + pid + "/pagos")
+                .header("Authorization", "Bearer " + tokenCliente).contentType(MediaType.APPLICATION_JSON)
+                .content(pago.formatted("150", 2))).andExpect(status().isCreated()), 1);
+        anticipo(coordinador, pid, "100", "Cheque", "Produbanco").andExpect(status().isCreated());
+
+        // Oficina: pagos por verificar (avisa) y cheques por cobrar (informativo), a Facturacion.
+        mockMvc.perform(get("/api/notificaciones").header("Authorization", "Bearer " + coordinador))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[?(@.clave == 'pagos-por-verificar')].modulo", hasItem("facturacion")))
+                .andExpect(jsonPath("$.items[?(@.clave == 'pagos-por-verificar')].nivel", hasItem("warning")))
+                .andExpect(jsonPath("$.items[?(@.clave == 'cheques-por-cobrar')].nivel", hasItem("info")));
+
+        // La oficina rechaza uno con motivo y confirma el otro.
+        mockMvc.perform(post("/api/proformas/anticipos/" + primero + "/rechazar").header("Authorization", "Bearer " + admin)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"motivo\":\"No llegó la transferencia al banco\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/proformas/anticipos/" + segundo + "/confirmar").header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk());
+
+        // Cliente: ve el rechazo con el motivo y la confirmacion; el aviso abre su proforma.
+        mockMvc.perform(get("/api/notificaciones").header("Authorization", "Bearer " + tokenCliente))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[?(@.clave == 'pagos-rechazados')].detalle",
+                        hasItem(containsString("No llegó la transferencia al banco"))))
+                .andExpect(jsonPath("$.items[?(@.clave == 'pagos-rechazados')].filtro", hasItem("proforma:" + pid)))
+                .andExpect(jsonPath("$.items[?(@.clave == 'pagos-rechazados')].modulo", hasItem("mis-facturas")))
+                .andExpect(jsonPath("$.items[?(@.clave == 'pagos-confirmados')].detalle", hasItem(containsString("$150,00"))))
+                .andExpect(jsonPath("$.items[?(@.clave == 'pagos-por-verificar')]", hasSize(0)));
+
+        // Otro cliente no ve nada de esto.
+        Cliente otro = cliente(null);
+        mockMvc.perform(get("/api/notificaciones").header("Authorization", "Bearer " + token("clinotif" + otro.getId(), Rol.CLIENTE, otro, null)))
+                .andExpect(jsonPath("$.items[?(@.clave == 'pagos-rechazados')]", hasSize(0)))
+                .andExpect(jsonPath("$.items[?(@.clave == 'pagos-confirmados')]", hasSize(0)));
+    }
+
+    @Test
+    void elReporteDeCobrosSumaLoCobradoSinDuplicarAnticiposYMuestraPendientesSaldoAFavorYCartera() throws Exception {
+        Cliente c = cliente(null);
+        // Viaje 1: anticipo confirmado, se factura y luego se abona en la factura.
+        ViajeCreado v1 = programar(c, "1000");
+        long p1 = proforma(v1.id()).get("id").asLong();
+        anticipo(coordinador, p1, "600", "Transferencia", "Banco Pichincha").andExpect(status().isCreated());
+        cambiarEstado(v1, EstadoViaje.EN_CURSO, "1000").andExpect(status().isOk());
+        dejarListoParaFinalizar(v1.id());
+        finalizar(v1.id()).andExpect(status().isOk());
+        long facturaId = proforma(v1.id()).get("facturaId").asLong();
+        mockMvc.perform(post("/api/facturas/" + facturaId + "/pagos").header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"monto\":200,\"metodo\":\"Efectivo\"}"))
+                .andExpect(status().isOk());
+        // Viaje 2: un cheque por cobrar y un pago que reporto el cliente.
+        ViajeCreado v2 = programar(c, "1000");
+        long p2 = proforma(v2.id()).get("id").asLong();
+        anticipo(coordinador, p2, "100", "Cheque", "Produbanco").andExpect(status().isCreated());
+        mockMvc.perform(post("/api/mis-proformas/" + p2 + "/pagos")
+                .header("Authorization", "Bearer " + token("clirep" + c.getId(), Rol.CLIENTE, c, null))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"monto\":50,\"metodo\":\"Transferencia\",\"comprobante\":\"data:image/png;base64,iVBORw0KGgo=\"}"))
+                .andExpect(status().isCreated());
+        // Viaje 3: se cancela con un anticipo confirmado, que queda como saldo a favor.
+        ViajeCreado v3 = programar(c, "1000");
+        long p3 = proforma(v3.id()).get("id").asLong();
+        anticipo(coordinador, p3, "300", "Deposito", "Banco Guayaquil").andExpect(status().isCreated());
+        cambiarEstado(v3, EstadoViaje.CANCELADO, "1000").andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/reportes/cobros?clienteId=" + c.getId()).header("Authorization", "Bearer " + coordinador))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.clienteNombre").value(c.getNombre()))
+                .andExpect(jsonPath("$.resumen.anticiposConfirmados").value(900.00))
+                .andExpect(jsonPath("$.resumen.cantidadAnticipos").value(2))
+                // el anticipo de 600 que paso a la factura no se cuenta dos veces
+                .andExpect(jsonPath("$.resumen.pagosFacturas").value(200.00))
+                .andExpect(jsonPath("$.resumen.totalCobrado").value(1100.00))
+                .andExpect(jsonPath("$.resumen.chequesPorCobrar").value(100.00))
+                .andExpect(jsonPath("$.resumen.porVerificar").value(50.00))
+                .andExpect(jsonPath("$.resumen.saldoAFavor").value(300.00))
+                .andExpect(jsonPath("$.resumen.carteraPendiente").value(350.00))
+                .andExpect(jsonPath("$.porForma[0].nombre").value("Transferencia"))
+                .andExpect(jsonPath("$.porForma[?(@.nombre == 'Efectivo')].monto", hasItem(200.00)))
+                .andExpect(jsonPath("$.porBanco[?(@.nombre == 'Banco Guayaquil')].monto", hasItem(300.00)))
+                .andExpect(jsonPath("$.porBanco[?(@.nombre == 'Sin banco registrado')].monto", hasItem(200.00)))
+                .andExpect(jsonPath("$.chequesPorCobrar[0].banco").value("Produbanco"))
+                .andExpect(jsonPath("$.porVerificar[0].reportadoPorCliente").value(true))
+                .andExpect(jsonPath("$.saldoAFavor[0].monto").value(300.00))
+                .andExpect(jsonPath("$.cartera[0].saldo").value(350.00))
+                .andExpect(jsonPath("$.porMes", hasSize(1)));
+
+        // El periodo solo afecta lo cobrado: los pendientes de hoy siguen ahi.
+        String manana = java.time.LocalDate.now().plusDays(1).toString();
+        mockMvc.perform(get("/api/reportes/cobros?clienteId=" + c.getId() + "&desde=" + manana)
+                        .header("Authorization", "Bearer " + admin))
+                .andExpect(jsonPath("$.resumen.totalCobrado").value(0))
+                .andExpect(jsonPath("$.resumen.chequesPorCobrar").value(100.00));
+
+        String pdf = textoPdf("/api/reportes/cobros/pdf?clienteId=" + c.getId(), admin);
+        assertThat(pdf).contains("REPORTE").contains("Cobros").contains(c.getNombre())
+                .contains("$1.100,00").contains("Produbanco").contains("$350,00");
+
+        String supervisor = token("suprep" + c.getId(), Rol.SUPERVISOR, null, null);
+        mockMvc.perform(get("/api/reportes/cobros").header("Authorization", "Bearer " + supervisor))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/reportes/cobros").header("Authorization", "Bearer " + token("clirep2" + c.getId(), Rol.CLIENTE, c, null)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/reportes/cobros?desde=2026-12-31&hasta=2026-01-01").header("Authorization", "Bearer " + admin))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/reportes/cobros?clienteId=999999").header("Authorization", "Bearer " + admin))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void laProformaYLaFacturaSeDescarganEnPdfParaLaOficinaYSoloParaSuCliente() throws Exception {
+        Cliente c = cliente(null);
+        ViajeCreado v = programar(c, "1000");
+        long pid = proforma(v.id()).get("id").asLong();
+        String numeroProforma = proforma(v.id()).get("numero").asText();
+        anticipo(coordinador, pid, "600", "Transferencia", "Banco Pichincha").andExpect(status().isCreated());
+
+        String texto = textoPdf("/api/proformas/" + pid + "/pdf", coordinador);
+        assertThat(texto).contains("TS").contains("PROFORMA").contains(numeroProforma)
+                .contains(c.getNombre()).contains(c.getIdentificacion())
+                .contains("Guayaquil").contains("Quito")
+                .contains("$1.000,00").contains("IVA 15%").contains("$150,00").contains("$1.150,00")
+                .contains("Banco Pichincha").contains("$600,00").contains("$550,00");
+
+        String clienteToken = token("cli-pdf-" + c.getId(), Rol.CLIENTE, c, null);
+        assertThat(textoPdf("/api/mis-proformas/" + pid + "/pdf", clienteToken)).contains(numeroProforma);
+        Cliente otro = cliente(null);
+        String otroToken = token("cli-pdf-" + otro.getId(), Rol.CLIENTE, otro, null);
+        mockMvc.perform(get("/api/mis-proformas/" + pid + "/pdf").header("Authorization", "Bearer " + otroToken))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/proformas/" + pid + "/pdf").header("Authorization", "Bearer " + clienteToken))
+                .andExpect(status().isForbidden());
+
+        cambiarEstado(v, EstadoViaje.EN_CURSO, "1000").andExpect(status().isOk());
+        dejarListoParaFinalizar(v.id());
+        finalizar(v.id()).andExpect(status().isOk());
+        JsonNode p = proforma(v.id());
+        long facturaId = p.get("facturaId").asLong();
+        String numeroFactura = p.get("facturaNumero").asText();
+
+        String factura = textoPdf("/api/facturas/" + facturaId + "/pdf", admin);
+        assertThat(factura).contains("FACTURA").contains(numeroFactura).contains(c.getNombre())
+                .contains("$1.150,00").contains("Anticipo ANT-").contains("$600,00").contains("$550,00")
+                .contains("SRI");
+        assertThat(textoPdf("/api/mis-facturas/" + facturaId + "/pdf", clienteToken)).contains(numeroFactura);
+        mockMvc.perform(get("/api/mis-facturas/" + facturaId + "/pdf").header("Authorization", "Bearer " + otroToken))
+                .andExpect(status().isNotFound());
+    }
 
     @Test
     void programarConValorCreaLaProformaConIvaYMinimoDel50() throws Exception {

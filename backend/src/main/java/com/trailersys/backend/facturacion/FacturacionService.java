@@ -370,6 +370,13 @@ public class FacturacionService {
                 .map(f -> FacturaResponse.from(f, hoy)).toList();
     }
 
+    /** Una factura del cliente de la cuenta (para su PDF); la de otro cliente o anulada "no existe". */
+    @Transactional(readOnly = true)
+    public FacturaResponse obtenerDeCliente(String username, Long id) {
+        return misFacturas(username).stream().filter(f -> f.id().equals(id)).findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Factura no encontrada: " + id));
+    }
+
     private Factura buscar(Long id) {
         return facturaRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Factura no encontrada: " + id));

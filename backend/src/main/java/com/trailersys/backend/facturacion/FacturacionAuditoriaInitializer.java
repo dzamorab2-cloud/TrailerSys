@@ -23,7 +23,8 @@ import org.springframework.stereotype.Component;
 public class FacturacionAuditoriaInitializer implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(FacturacionAuditoriaInitializer.class);
-    private static final List<String> TABLAS = List.of("facturas", "factura_detalles", "pagos", "proformas", "anticipos");
+    private static final List<String> TABLAS = List.of("facturas", "factura_detalles", "pagos", "proformas", "anticipos",
+            "vehiculo_documentos", "vehiculo_combustible", "conductor_documentos");
 
     private final JdbcTemplate jdbcTemplate;
 

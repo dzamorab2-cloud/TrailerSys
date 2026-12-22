@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -38,9 +39,17 @@ import jakarta.validation.Valid;
 public class FacturaController {
 
     private final FacturacionService service;
+    private final DocumentoPdfService pdfService;
 
-    public FacturaController(FacturacionService service) {
+    public FacturaController(FacturacionService service, DocumentoPdfService pdfService) {
         this.service = service;
+        this.pdfService = pdfService;
+    }
+
+    @GetMapping("/{id}/pdf")
+    public ResponseEntity<byte[]> pdf(@PathVariable Long id) {
+        FacturaResponse f = service.obtener(id);
+        return DocumentoPdfService.respuesta(pdfService.factura(f), "Factura-" + f.numero() + ".pdf");
     }
 
     @GetMapping

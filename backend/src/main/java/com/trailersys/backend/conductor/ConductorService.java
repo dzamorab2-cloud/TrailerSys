@@ -19,9 +19,17 @@ public class ConductorService {
     private final ConductorRepository repository;
     private final VehiculoRepository vehiculoRepository;
 
-    public ConductorService(ConductorRepository repository, VehiculoRepository vehiculoRepository) {
+    private final com.trailersys.backend.vehiculo.combustible.CargaCombustibleRepository combustibleRepository;
+
+    private final com.trailersys.backend.conductor.documento.DocumentoConductorService documentoService;
+
+    public ConductorService(ConductorRepository repository, VehiculoRepository vehiculoRepository,
+                            com.trailersys.backend.vehiculo.combustible.CargaCombustibleRepository combustibleRepository,
+                            com.trailersys.backend.conductor.documento.DocumentoConductorService documentoService) {
+        this.documentoService = documentoService;
         this.repository = repository;
         this.vehiculoRepository = vehiculoRepository;
+        this.combustibleRepository = combustibleRepository;
     }
 
     public List<Conductor> listar(EstadoConductor estado, String search) {
@@ -115,6 +123,9 @@ public class ConductorService {
         if (!repository.existsById(id)) {
             throw new ResourceNotFoundException("Conductor no encontrado: " + id);
         }
+        // Las cargas de combustible que registro se conservan, sin conductor.
+        combustibleRepository.quitarConductor(id);
+        documentoService.eliminarDeConductor(id);
         repository.deleteById(id);
     }
 

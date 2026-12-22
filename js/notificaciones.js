@@ -67,8 +67,24 @@
     boton.setAttribute("aria-expanded", String(abierto));
   }
 
+  // "proforma:ID": el aviso es de un pago puntual, se abre su proforma.
+  async function abrirProforma(modulo, id) {
+    if (typeof trailersysAnticipos === "undefined") return;
+    try {
+      if (modulo === "mis-facturas") {
+        const p = (await trailersysApiRequest("GET", "/mis-proformas")).find((x) => String(x.id) === String(id));
+        if (p) trailersysAnticipos.abrirProforma(p, "cliente");
+      } else {
+        trailersysAnticipos.abrirProforma(await trailersysApiRequest("GET", `/proformas/${id}`), "oficina");
+      }
+    } catch {
+      /* si ya no existe, queda abierta la pantalla del modulo */
+    }
+  }
+
   function aplicarFiltro(modulo, filtro) {
     if (!filtro) return;
+    if (filtro.startsWith("proforma:")) { abrirProforma(modulo, filtro.slice(9)); return; }
     const seccion = document.getElementById(`module-${modulo}`);
     if (!seccion) return;
     const chip = [...seccion.querySelectorAll("[data-estado]")].find((c) => c.dataset.estado === filtro && c.offsetParent);
@@ -78,6 +94,7 @@
       if (opcion) {
         select.value = opcion.value;
         select.dispatchEvent(new Event("change", { bubbles: true }));
+        select.scrollIntoView({ block: "center", behavior: "smooth" });
         return;
       }
     }

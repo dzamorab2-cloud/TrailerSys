@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -18,6 +19,8 @@ import com.trailersys.backend.anticipo.dto.AnticipoDtos.HabilitacionViaje;
 import com.trailersys.backend.anticipo.dto.AnticipoDtos.ProformaResponse;
 import com.trailersys.backend.anticipo.dto.AnticipoDtos.RegistrarAnticipoRequest;
 
+import com.trailersys.backend.facturacion.DocumentoPdfService;
+
 import jakarta.validation.Valid;
 
 /** Autoservicio: el cliente ve sus proformas y reporta pagos; el conductor ve si su viaje puede salir. */
@@ -25,9 +28,18 @@ import jakarta.validation.Valid;
 public class MisProformasController {
 
     private final ProformaService service;
+    private final DocumentoPdfService pdfService;
 
-    public MisProformasController(ProformaService service) {
+    public MisProformasController(ProformaService service, DocumentoPdfService pdfService) {
         this.service = service;
+        this.pdfService = pdfService;
+    }
+
+    @GetMapping("/api/mis-proformas/{id}/pdf")
+    @PreAuthorize("hasRole('CLIENTE')")
+    public ResponseEntity<byte[]> pdf(@PathVariable Long id, Principal principal) {
+        ProformaResponse p = service.obtenerDeCliente(principal.getName(), id);
+        return DocumentoPdfService.respuesta(pdfService.proforma(p), "Proforma-" + p.numero() + ".pdf");
     }
 
     @GetMapping("/api/mis-proformas")

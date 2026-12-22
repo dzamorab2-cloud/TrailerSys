@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.trailersys.backend.common.ConflictException;
 import com.trailersys.backend.common.ResourceNotFoundException;
+import com.trailersys.backend.vehiculo.documento.DocumentoVehiculoService;
 import com.trailersys.backend.vehiculo.dto.VehiculoRequest;
 
 @Service
@@ -15,8 +16,15 @@ public class VehiculoService {
 
     private final VehiculoRepository repository;
 
-    public VehiculoService(VehiculoRepository repository) {
+    private final DocumentoVehiculoService documentoService;
+
+    private final com.trailersys.backend.vehiculo.combustible.CombustibleService combustibleService;
+
+    public VehiculoService(VehiculoRepository repository, DocumentoVehiculoService documentoService,
+                           com.trailersys.backend.vehiculo.combustible.CombustibleService combustibleService) {
         this.repository = repository;
+        this.documentoService = documentoService;
+        this.combustibleService = combustibleService;
     }
 
     public List<Vehiculo> listar(EstadoVehiculo estado, String search) {
@@ -79,6 +87,11 @@ public class VehiculoService {
         if (!repository.existsById(id)) {
             throw new ResourceNotFoundException("Vehiculo no encontrado: " + id);
         }
+        // Sus documentos (SOAT, matricula...) se van con el. Si el camion tiene
+        // viajes, el flush falla por la clave foranea y se deshace todo.
+        documentoService.eliminarDeVehiculo(id);
+        combustibleService.eliminarDeVehiculo(id);
         repository.deleteById(id);
+        repository.flush();
     }
 }

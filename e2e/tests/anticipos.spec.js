@@ -87,6 +87,9 @@ test.describe('Anticipo con proforma', () => {
       await expect(filaCheque).toContainText('Confirmado');
       await expect(page.locator('#anticipoEstadoSalida')).toContainText('Habilitado para salir');
       await evidencia(page, 'CP-20-anticipo-habilitado-para-salir');
+      // La oficina descarga la proforma en PDF.
+      const [pdfOficina] = await Promise.all([page.waitForEvent('download'), page.locator('#anticipoPdf').click()]);
+      expect(pdfOficina.suggestedFilename()).toBe(`Proforma-${proforma.numero}.pdf`);
       await page.locator('#anticipoCerrar').click();
 
       // --- Cliente: reporta un pago con su comprobante ---
@@ -104,6 +107,13 @@ test.describe('Anticipo con proforma', () => {
       await page.locator('#anticipoGuardar').click();
       await expect(page.locator('.anticipo-fila', { hasText: 'Depósito' })).toContainText('Por verificar');
       await evidencia(page, 'CP-20-cliente-reporta-pago');
+      // El cliente tambien descarga su proforma en PDF (con sus propios permisos).
+      const [pdfCliente] = await Promise.all([page.waitForEvent('download'), page.locator('#anticipoPdf').click()]);
+      expect(pdfCliente.suggestedFilename()).toBe(`Proforma-${proforma.numero}.pdf`);
+      // La campana de la oficina avisa del pago que espera verificacion.
+      const avisos = await apiGet(request, adminToken, '/notificaciones');
+      const porVerificar = avisos.items.find((n) => n.clave === 'pagos-por-verificar');
+      expect(porVerificar && porVerificar.modulo).toBe('facturacion');
 
       // --- Conductor: ve que su proximo viaje esta habilitado (sin montos) ---
       await page.evaluate(() => sessionStorage.clear());

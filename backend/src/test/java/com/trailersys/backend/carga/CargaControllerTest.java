@@ -34,6 +34,9 @@ class CargaControllerTest {
     private UsuarioRepository usuarioRepository;
 
     @Autowired
+    private CargaRepository cargaRepository;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @Autowired
@@ -358,5 +361,49 @@ class CargaControllerTest {
         mockMvc.perform(delete("/api/cargas/" + cargaId)
                         .header("Authorization", "Bearer " + tokenAdmin))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void unaCargaEntregadaSinViajeQueLaUseSePuedeEliminar() throws Exception {
+        Long clienteId = crearClienteDePrueba("CI-CARGA-HUERF");
+        Long vehiculoId = crearVehiculoDePrueba("CRG-HUERF-01");
+        Long conductorId = crearConductorDePrueba("CI-CARGA-HUERF-COND");
+        String creada = mockMvc.perform(post("/api/cargas")
+                        .header("Authorization", "Bearer " + tokenAdmin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"descripcion":"Ya entregada","clienteId":%d,"tipo":"General",
+                                 "peso":100,"origen":"Quito","destino":"Guayaquil","estado":"Pendiente"}
+                                """.formatted(clienteId)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        Long cargaId = objectMapper.readTree(creada).get("id").asLong();
+        String viajeCreado = mockMvc.perform(post("/api/viajes")
+                        .header("Authorization", "Bearer " + tokenAdmin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"vehiculoId":%d,"conductorId":%d,"clienteId":%d,"cargaId":%d,
+                                 "origen":"Quito","destino":"Guayaquil","fechaSalida":"2026-08-15T08:00:00","estado":"Programado"}
+                                """.formatted(vehiculoId, conductorId, clienteId, cargaId)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        Long viajeId = objectMapper.readTree(viajeCreado).get("id").asLong();
+
+        // Mientras un viaje la use, sigue bloqueada.
+        Carga carga = cargaRepository.findById(cargaId).orElseThrow();
+        carga.setEstado(EstadoCarga.ENTREGADA);
+        cargaRepository.save(carga);
+        mockMvc.perform(delete("/api/cargas/" + cargaId)
+                        .header("Authorization", "Bearer " + tokenAdmin))
+                .andExpect(status().isConflict());
+
+        // Se elimina el viaje: la carga entregada queda huerfana y ya se puede borrar.
+        mockMvc.perform(delete("/api/viajes/" + viajeId)
+                        .header("Authorization", "Bearer " + tokenAdmin))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(delete("/api/cargas/" + cargaId)
+                        .header("Authorization", "Bearer " + tokenAdmin))
+                .andExpect(status().isNoContent());
+        assertThat(cargaRepository.findById(cargaId)).isEmpty();
     }
 }

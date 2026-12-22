@@ -29,11 +29,13 @@ public record ViajeRequest(
         @Valid RutaDto ruta,
         @DecimalMin(value = "0.01", message = "El valor del servicio debe ser mayor a 0")
         @Digits(integer = 10, fraction = 2, message = "El valor del servicio admite como máximo 2 decimales")
-        BigDecimal valorServicio
+        BigDecimal valorServicio,
+        @Size(max = 300, message = "El motivo de la autorización admite hasta 300 caracteres")
+        String motivoDocumentosVencidos
 ) {
     /** Compatibilidad: peticion sin valor del servicio (viajes sin proforma). */
     public ViajeRequest(Long vehiculoId, Long conductorId, Long clienteId, Long cargaId, String origen, String destino,
                         LocalDateTime fechaSalida, EstadoViaje estado, String observaciones, RutaDto ruta) {
-        this(vehiculoId, conductorId, clienteId, cargaId, origen, destino, fechaSalida, estado, observaciones, ruta, null);
+        this(vehiculoId, conductorId, clienteId, cargaId, origen, destino, fechaSalida, estado, observaciones, ruta, null, null);
     }
 }

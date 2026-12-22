@@ -54,8 +54,15 @@ public class NotificacionController {
 
     private final JdbcTemplate jdbc;
 
-    public NotificacionController(JdbcTemplate jdbc) {
+    @org.springframework.beans.factory.annotation.Value("${trailersys.documentos.dias-aviso:30}")
+    private int diasAvisoDocumentos = 30;
+
+    private final com.trailersys.backend.vehiculo.combustible.CombustibleService combustibleService;
+
+    public NotificacionController(JdbcTemplate jdbc,
+                                  com.trailersys.backend.vehiculo.combustible.CombustibleService combustibleService) {
         this.jdbc = jdbc;
+        this.combustibleService = combustibleService;
     }
 
     /**
@@ -98,9 +105,22 @@ public class NotificacionController {
                     plural(reclamos, "reclamo de cliente sigue", "reclamos de clientes siguen") + " abierto" + (reclamos == 1 ? "." : "s."),
                     reclamos, "reclamos", null);
             licencias(items, hoy);
+            documentosConductores(items, hoy);
         }
         if (admin || mant) {
             servicios(items, hoy);
+        }
+        if (admin || coord || mant) {
+            documentosVehiculos(items, hoy);
+            long anormales = combustibleService.contarAnormalesRecientes(30);
+            agregar(items, "combustible-anormal", "warning", "bi-fuel-pump", "Consumo de combustible anormal",
+                    plural(anormales, "carga de combustible de los últimos 30 días rindió",
+                            "cargas de combustible de los últimos 30 días rindieron")
+                            + " muy distinto a lo normal del camión. Revísalas en la ficha.",
+                    anormales, mant || admin ? "mantenimientos" : "vehiculos", null);
+        }
+        if (admin || coord) {
+            pagosOficina(items);
         }
         if (admin || coord || superv) {
             facturasVencidas(items, hoy, null);
@@ -152,6 +172,48 @@ public class NotificacionController {
         agregar(items, "licencias-por-vencer", "warning", "bi-person-vcard", "Licencias por vencer",
                 plural(porVencer, "licencia vence", "licencias vencen") + " en los próximos " + DIAS_AVISO_LICENCIA + " días.",
                 porVencer, "conductores", null);
+    }
+
+    /** SOAT, matricula, revision tecnica... de camiones que no estan dados de baja. */
+    private void documentosVehiculos(List<Notificacion> items, LocalDate hoy) {
+        long[] c = new long[2];
+        jdbc.query("SELECT SUM(CASE WHEN d.fecha_vencimiento < ? THEN 1 ELSE 0 END),"
+                + " SUM(CASE WHEN d.fecha_vencimiento >= ? AND d.fecha_vencimiento <= ? THEN 1 ELSE 0 END)"
+                + " FROM vehiculo_documentos d JOIN vehiculos v ON v.id = d.vehiculo_id"
+                + " WHERE v.estado <> 'FUERA_DE_SERVICIO'",
+                rs -> {
+                    c[0] = rs.getLong(1);
+                    c[1] = rs.getLong(2);
+                }, Date.valueOf(hoy), Date.valueOf(hoy), Date.valueOf(hoy.plusDays(diasAvisoDocumentos)));
+        agregar(items, "documentos-vencidos", "danger", "bi-file-earmark-x", "Documentos de camiones vencidos",
+                plural(c[0], "documento (SOAT, matrícula, revisión…) está vencido",
+                        "documentos (SOAT, matrícula, revisión…) están vencidos") + ".",
+                c[0], "vehiculos", null);
+        agregar(items, "documentos-por-vencer", "warning", "bi-file-earmark-text", "Documentos por vencer",
+                plural(c[1], "documento de camión vence", "documentos de camiones vencen") + " en los próximos "
+                        + diasAvisoDocumentos + " días.",
+                c[1], "vehiculos", null);
+    }
+
+    /** Certificado medico, examen psicosensometrico... de conductores activos. */
+    private void documentosConductores(List<Notificacion> items, LocalDate hoy) {
+        long[] c = new long[2];
+        jdbc.query("SELECT SUM(CASE WHEN d.fecha_vencimiento < ? THEN 1 ELSE 0 END),"
+                + " SUM(CASE WHEN d.fecha_vencimiento >= ? AND d.fecha_vencimiento <= ? THEN 1 ELSE 0 END)"
+                + " FROM conductor_documentos d JOIN conductores c ON c.id = d.conductor_id"
+                + " WHERE c.estado <> 'INACTIVO'",
+                rs -> {
+                    c[0] = rs.getLong(1);
+                    c[1] = rs.getLong(2);
+                }, Date.valueOf(hoy), Date.valueOf(hoy), Date.valueOf(hoy.plusDays(diasAvisoDocumentos)));
+        agregar(items, "documentos-conductores-vencidos", "danger", "bi-person-x", "Documentos de conductores vencidos",
+                plural(c[0], "documento de conductor (certificado médico, examen…) está vencido",
+                        "documentos de conductores (certificado médico, examen…) están vencidos") + ".",
+                c[0], "conductores", null);
+        agregar(items, "documentos-conductores-por-vencer", "warning", "bi-person-vcard", "Documentos de conductores por vencer",
+                plural(c[1], "documento de conductor vence", "documentos de conductores vencen") + " en los próximos "
+                        + diasAvisoDocumentos + " días.",
+                c[1], "conductores", null);
     }
 
     private void servicios(List<Notificacion> items, LocalDate hoy) {
@@ -226,6 +288,78 @@ public class NotificacionController {
                         + " tu confirmación.",
                 porConfirmar, "pedidos", null);
         facturasVencidas(items, hoy, clienteId);
+        pagosCliente(items, clienteId);
+    }
+
+    /**
+     * Anticipos que reporto un cliente y esperan verificacion, y cheques por
+     * cobrar. Si es uno solo, el aviso abre directo su proforma ("proforma:ID");
+     * si son varios, abre Facturacion con el filtro de proformas pendientes.
+     */
+    private void pagosOficina(List<Notificacion> items) {
+        Object[] pv = resumenAnticipos("WHERE a.estado = 'POR_VERIFICAR'");
+        long porVerificar = (Long) pv[0];
+        agregar(items, "pagos-por-verificar", "warning", "bi-cash-coin", "Pagos por verificar",
+                plural(porVerificar, "pago reportado por un cliente espera", "pagos reportados por clientes esperan")
+                        + " tu verificación (" + dinero((java.math.BigDecimal) pv[1]) + ").",
+                porVerificar, "facturacion", porVerificar == 1 ? "proforma:" + pv[2] : "pendientes");
+        Object[] ch = resumenAnticipos("WHERE a.estado = 'POR_COBRAR'");
+        long cheques = (Long) ch[0];
+        agregar(items, "cheques-por-cobrar", "info", "bi-bank", "Cheques por cobrar",
+                plural(cheques, "cheque registrado espera", "cheques registrados esperan") + " cobrarse ("
+                        + dinero((java.math.BigDecimal) ch[1]) + "). Márcalos como cobrados para que cuenten.",
+                cheques, "facturacion", cheques == 1 ? "proforma:" + ch[2] : "pendientes");
+    }
+
+    /** El cliente ve cuando la oficina confirma (7 dias) o rechaza (15 dias) un pago suyo, con el motivo. */
+    private void pagosCliente(List<Notificacion> items, Long clienteId) {
+        LocalDateTime ahora = LocalDateTime.now();
+        List<Object[]> rechazados = jdbc.query("""
+                SELECT a.numero, a.monto, a.motivo_rechazo, a.proforma_id FROM anticipos a
+                WHERE a.cliente_id = ? AND a.estado = 'RECHAZADO' AND a.fecha_verificacion >= ?
+                ORDER BY a.fecha_verificacion DESC""",
+                (rs, n) -> new Object[] { rs.getString(1), rs.getBigDecimal(2), rs.getString(3), rs.getLong(4) },
+                clienteId, Timestamp.valueOf(ahora.minusDays(15)));
+        if (!rechazados.isEmpty()) {
+            Object[] r = rechazados.get(0);
+            String detalle = rechazados.size() == 1
+                    ? "Tu pago " + r[0] + " por " + dinero((java.math.BigDecimal) r[1]) + " fue rechazado: " + r[2]
+                    : rechazados.size() + " pagos tuyos fueron rechazados. El último (" + r[0] + "): " + r[2];
+            agregar(items, "pagos-rechazados", "warning", "bi-x-octagon", "Pago rechazado", detalle,
+                    rechazados.size(), "mis-facturas", "proforma:" + r[3]);
+        }
+        List<Object[]> confirmados = jdbc.query("""
+                SELECT a.numero, a.monto, a.proforma_id FROM anticipos a
+                WHERE a.cliente_id = ? AND a.estado = 'CONFIRMADO' AND a.fecha_verificacion >= ?
+                ORDER BY a.fecha_verificacion DESC""",
+                (rs, n) -> new Object[] { rs.getString(1), rs.getBigDecimal(2), rs.getLong(3) },
+                clienteId, Timestamp.valueOf(ahora.minusDays(7)));
+        if (!confirmados.isEmpty()) {
+            Object[] c = confirmados.get(0);
+            String detalle = confirmados.size() == 1
+                    ? "La oficina confirmó tu pago " + c[0] + " por " + dinero((java.math.BigDecimal) c[1]) + "."
+                    : "La oficina confirmó " + confirmados.size() + " pagos tuyos esta semana.";
+            agregar(items, "pagos-confirmados", "info", "bi-check2-circle", "Pago confirmado", detalle,
+                    confirmados.size(), "mis-facturas", "proforma:" + c[2]);
+        }
+    }
+
+    /** [cantidad, suma, proforma del mas antiguo] de los anticipos que cumplen el filtro. */
+    private Object[] resumenAnticipos(String where) {
+        Object[] r = { 0L, java.math.BigDecimal.ZERO, null };
+        jdbc.query("SELECT count(*), COALESCE(SUM(a.monto), 0), MIN(a.proforma_id) FROM anticipos a " + where, rs -> {
+            r[0] = rs.getLong(1);
+            r[1] = rs.getBigDecimal(2);
+            r[2] = rs.getObject(3);
+        });
+        return r;
+    }
+
+    private static String dinero(java.math.BigDecimal valor) {
+        java.text.NumberFormat nf = java.text.NumberFormat.getNumberInstance(Locale.forLanguageTag("es-EC"));
+        nf.setMinimumFractionDigits(2);
+        nf.setMaximumFractionDigits(2);
+        return "$" + nf.format(valor == null ? java.math.BigDecimal.ZERO : valor);
     }
 
     private Long idUsuario(String columna, String username) {

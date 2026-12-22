@@ -51,12 +51,16 @@ public class AuthController {
 
     private final boolean simulacionHabilitada;
 
+    private final boolean demoHabilitada;
+
     public AuthController(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder, JwtService jwtService,
-                          @Value("${trailersys.simulacion.habilitada:true}") boolean simulacionHabilitada) {
+                          @Value("${trailersys.simulacion.habilitada:true}") boolean simulacionHabilitada,
+                          @Value("${trailersys.demo.operacion-habilitada:true}") boolean demoHabilitada) {
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.simulacionHabilitada = simulacionHabilitada;
+        this.demoHabilitada = demoHabilitada;
     }
 
     /**
@@ -67,7 +71,7 @@ public class AuthController {
      */
     @GetMapping("/config")
     public Map<String, Object> config() {
-        return Map.of("simulacionHabilitada", simulacionHabilitada);
+        return Map.of("simulacionHabilitada", simulacionHabilitada, "demoHabilitada", demoHabilitada);
     }
 
     @PostMapping("/login")

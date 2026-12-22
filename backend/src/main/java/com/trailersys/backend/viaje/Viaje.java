@@ -140,6 +140,16 @@ public class Viaje {
     @Column(columnDefinition = "TEXT")
     private String respuestaReclamoCliente;
 
+    /** Autorizacion del administrador para salir con documentos vencidos (camion o conductor). */
+    @Column(name = "docs_autorizacion_motivo", length = 300)
+    private String docsAutorizacionMotivo;
+
+    @Column(name = "docs_autorizado_por", length = 80)
+    private String docsAutorizadoPor;
+
+    @Column(name = "docs_autorizado_en")
+    private LocalDateTime docsAutorizadoEn;
+
     protected Viaje() {
     }
 
@@ -402,4 +412,12 @@ public class Viaje {
     public void setFechaResolucionReclamoCliente(LocalDateTime value) { this.fechaResolucionReclamoCliente = value; }
     public String getRespuestaReclamoCliente() { return respuestaReclamoCliente; }
     public void setRespuestaReclamoCliente(String value) { this.respuestaReclamoCliente = value; }
+    public String getDocsAutorizacionMotivo() { return docsAutorizacionMotivo; }
+    public String getDocsAutorizadoPor() { return docsAutorizadoPor; }
+    public LocalDateTime getDocsAutorizadoEn() { return docsAutorizadoEn; }
+    public void autorizarDocumentosVencidos(String motivo, String usuario) {
+        this.docsAutorizacionMotivo = motivo;
+        this.docsAutorizadoPor = usuario;
+        this.docsAutorizadoEn = LocalDateTime.now();
+    }
 }

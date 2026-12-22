@@ -158,6 +158,7 @@ const trailersysAnticipos = (function () {
     if (estado.modo === "cliente" && vigente && Number(p.disponibleParaRegistrar) > 0) {
       acciones.push(`<button type="button" class="btn btn-primary" data-accion="nuevo" id="anticipoNuevo"${estado.formAbierto ? " hidden" : ""}><i class="bi bi-cloud-upload"></i> Reportar un pago</button>`);
     }
+    acciones.push(`<button type="button" class="btn btn-ghost" data-accion="pdf" id="anticipoPdf"><i class="bi bi-file-earmark-pdf"></i> Descargar PDF</button>`);
     if (estado.modo === "oficina" && p.estado === "Facturada" && p.facturaNumero && typeof trailersysIrAModulo === "function") {
       acciones.push(`<button type="button" class="btn btn-ghost" data-accion="ir-factura"><i class="bi bi-box-arrow-up-right"></i> Ver ${esc(p.facturaNumero)} en Facturación</button>`);
     }
@@ -325,6 +326,19 @@ const trailersysAnticipos = (function () {
       return;
     }
     if (accion === "foto") return verFoto(id);
+    if (accion === "pdf") {
+      const boton = btn;
+      const ruta = estado.modo === "cliente" ? `/mis-proformas/${p.id}/pdf` : `/proformas/${p.id}/pdf`;
+      boton.disabled = true;
+      try {
+        await trailersysDescargarPdf(ruta, `Proforma-${p.numero}.pdf`);
+      } catch (error) {
+        trailersysToast(error.message || "No se pudo generar el PDF.", { type: "error" });
+      } finally {
+        boton.disabled = false;
+      }
+      return;
+    }
     if (accion === "ir-factura") {
       trailersysCloseModal(overlay);
       trailersysIrAModulo("facturacion");

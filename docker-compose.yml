@@ -40,6 +40,12 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       ADMIN_CORREO: ${ADMIN_CORREO:-admin@trailersys.local}
       SIMULACION_HABILITADA: ${SIMULACION_HABILITADA:-false}
+      EMPRESA_NOMBRE: ${EMPRESA_NOMBRE:-TrailerSys}
+      EMPRESA_DESCRIPCION: ${EMPRESA_DESCRIPCION:-Transporte de carga pesada}
+      EMPRESA_RUC: ${EMPRESA_RUC:-}
+      EMPRESA_DIRECCION: ${EMPRESA_DIRECCION:-}
+      EMPRESA_TELEFONO: ${EMPRESA_TELEFONO:-}
+      EMPRESA_CORREO: ${EMPRESA_CORREO:-}
       TZ: America/Guayaquil
     ports:
       - "${PUERTO_APP:-8080}:8080"

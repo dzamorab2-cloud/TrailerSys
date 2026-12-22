@@ -115,10 +115,17 @@ class SeguimientoControllerTest {
 
     private Long crearViaje(Long vehiculoId, Long conductorId, Long clienteId, String origen, String destino,
                              String fechaSalida, String estado) throws Exception {
+        return crearViaje(vehiculoId, conductorId, clienteId, origen, destino, fechaSalida, estado, null);
+    }
+
+    /** motivo: autorizacion del administrador si el conductor o el camion tienen documentos vencidos. */
+    private Long crearViaje(Long vehiculoId, Long conductorId, Long clienteId, String origen, String destino,
+                             String fechaSalida, String estado, String motivo) throws Exception {
         String viaje = """
                 {"vehiculoId":%d,"conductorId":%d,"clienteId":%d,
-                 "origen":"%s","destino":"%s","fechaSalida":"%s","estado":"%s"}
-                """.formatted(vehiculoId, conductorId, clienteId, origen, destino, fechaSalida, estado);
+                 "origen":"%s","destino":"%s","fechaSalida":"%s","estado":"%s","motivoDocumentosVencidos":%s}
+                """.formatted(vehiculoId, conductorId, clienteId, origen, destino, fechaSalida, estado,
+                motivo == null ? "null" : "\"" + motivo + "\"");
         String creado = mockMvc.perform(post("/api/viajes")
                         .header("Authorization", "Bearer " + tokenAdmin)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -458,8 +465,9 @@ class SeguimientoControllerTest {
         Long vehiculoId = crearVehiculo("SEG-ALERT-01", "Disponible");
         Long conductorId = crearConductor("CI-SEG-ALERT-01", "2020-01-01");
         Long clienteId = crearCliente("CI-SEG-ALERT-CLI-01");
+        // Con la licencia vencida el viaje solo sale si el administrador lo autoriza.
         crearViaje(vehiculoId, conductorId, clienteId, "Origen Alerta", "Destino Alerta",
-                "2026-08-20T08:00:00", "En Curso");
+                "2026-08-20T08:00:00", "En Curso", "Renovación de licencia en trámite, autorizado");
 
         String vehiculoEnMantenimiento = """
                 {"placa":"%s","marca":"M","modelo":"M","tipo":"Camión","anio":2020,"color":"Rojo",

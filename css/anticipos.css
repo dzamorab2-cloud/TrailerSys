@@ -85,3 +85,29 @@
 .proforma-item .mod-progress { grid-column: 1 / -1; margin-top: 0; }
 .proforma-item .proforma-montos { text-align: right; font-variant-numeric: tabular-nums; font-size: .86rem; }
 .proforma-item .proforma-montos strong { display: block; font-size: 1rem; }
+
+/* ---------- Reporte de cobros ---------- */
+.rc-dialog { max-width: 1100px; width: min(1100px, 96vw); }
+.rc-filtros { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; padding: 0 0 12px; border-bottom: 1px solid var(--border, #e5e7eb); }
+.rc-filtros label { display: flex; flex-direction: column; gap: 4px; font-size: .78rem; color: var(--text-muted, #6b7280); }
+.rc-rapidos, .rc-exportar { display: flex; gap: 6px; flex-wrap: wrap; }
+.rc-exportar { margin-left: auto; }
+.rc-cuerpo { display: flex; flex-direction: column; gap: 16px; padding-top: 14px; max-height: 68vh; overflow-y: auto; }
+.rc-cuerpo h4 { margin: 0 0 8px; font-size: .95rem; color: var(--primary-dark, #134e4a); }
+.rc-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.rc-nota { margin: 0; font-size: .82rem; color: var(--text-muted, #6b7280); }
+.rc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.rc-tabla td.num, .rc-tabla th.num { text-align: right; white-space: nowrap; }
+.rc-vacio { padding: 14px; font-size: .85rem; }
+.rc-vencido { color: var(--danger, #b42318); font-weight: 600; }
+.rc-barras { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.rc-barras li { display: grid; grid-template-columns: minmax(120px, 1.2fr) 2fr auto; gap: 10px; align-items: center; font-size: .86rem; }
+.rc-barra-nombre small { color: var(--text-muted, #6b7280); }
+.rc-barra { height: 10px; border-radius: 6px; background: var(--surface-muted, #edf4f2); overflow: hidden; }
+.rc-barra i { display: block; height: 100%; background: #1f7a6c; border-radius: 6px; }
+@media (max-width: 640px) {
+  .rc-exportar { margin-left: 0; }
+  .rc-barras li { grid-template-columns: 1fr auto; }
+  .rc-barra { grid-column: 1 / -1; order: 3; }
+  .rc-cuerpo { max-height: none; }
+}

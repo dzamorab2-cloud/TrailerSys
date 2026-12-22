@@ -583,7 +583,9 @@
           ["Fecha de salida", trailersysFormatDateTime(viaje.fechaSalida)],
           ["Distancia estimada", viaje.ruta ? `${viaje.ruta.distanciaKm.toFixed(1)} km` : "Sin ruta calculada"],
           ["Duración estimada", viaje.ruta ? trailersysFormatDuration(viaje.ruta.duracionMin) : "Sin ruta calculada"],
-          ["Observaciones", viaje.observaciones || "Sin observaciones"]
+          ["Observaciones", viaje.observaciones || "Sin observaciones"],
+          ...(viaje.docsAutorizadoPor ? [["Autorizado con documentos vencidos",
+            `${viaje.docsAutorizacionMotivo} (${viaje.docsAutorizadoPor}, ${trailersysFormatDateTime(viaje.docsAutorizadoEn)})`]] : [])
         ] }
       ]
     });
@@ -925,12 +927,29 @@
 
     const id = inputId.value || null;
     submitBtn.disabled = true;
+    const enviar = () => (id
+      ? trailersysApiRequest("PUT", `/viajes/${id}`, data)
+      : trailersysApiRequest("POST", "/viajes", data));
     try {
       let guardado;
-      if (id) {
-        guardado = await trailersysApiRequest("PUT", `/viajes/${id}`, data);
-      } else {
-        guardado = await trailersysApiRequest("POST", "/viajes", data);
+      try {
+        guardado = await enviar();
+      } catch (error) {
+        // Documentos vencidos (camion o conductor): el administrador puede
+        // autorizar el viaje escribiendo el motivo, que queda guardado.
+        const esAdmin = trailersysGetSession()?.role === "administrador";
+        if (!esAdmin || !/documentos vencidos/i.test(error.message || "")) throw error;
+        const motivo = await trailersysPrompt({
+          title: "Autorizar viaje con documentos vencidos",
+          text: String(error.message).replace(/\s*Renuévalos o autoriza.*$/, ""),
+          label: "Motivo de la autorización (queda registrado en el viaje)",
+          placeholder: "Ej. El SOAT ya está pagado y el documento llega mañana",
+          required: true, acceptLabel: "Autorizar y guardar", variant: "danger",
+        });
+        if (motivo == null) return;
+        if (motivo.trim().length < 10) throw new Error("Explica el motivo de la autorización (mínimo 10 caracteres).");
+        data.motivoDocumentosVencidos = motivo.trim();
+        guardado = await enviar();
       }
       closeForm();
       trailersysToast(id ? "Viaje actualizado." : "Viaje registrado.");

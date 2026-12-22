@@ -10,6 +10,7 @@
   const statsEl = $("mantResumenStats");
   if (!statsEl) return;
   let ultimo = null;
+  let combustibleMes = null; // gasto de combustible por mes (js/combustible.js)
 
   function diaCorto(iso) {
     const dias = UI.diasHasta(iso);
@@ -53,9 +54,14 @@
 
     const total = d.gastoPorMes.reduce((s, m) => s + m.preventivo + m.correctivo, 0);
     $("mantGastoSub").textContent = `Últimos 12 meses · ${UI.dinero(total)}`;
-    UI.barras($("mantGastoChart"), d.gastoPorMes, [
+    // El combustible se suma al gasto del camion (mismos 12 meses, mismo orden).
+    const puntos = d.gastoPorMes.map((m, i) => ({ ...m, combustible: Number(combustibleMes?.[i]?.gasto || 0) }));
+    const totalComb = puntos.reduce((s, m) => s + m.combustible, 0);
+    $("mantGastoSub").textContent = `Últimos 12 meses · ${UI.dinero(total + totalComb)}${totalComb ? ` (${UI.dinero(totalComb)} en combustible)` : ""}`;
+    UI.barras($("mantGastoChart"), puntos, [
       { clave: "preventivo", nombre: "Preventivo", color: "#1f7a6c" },
       { clave: "correctivo", nombre: "Correctivo", color: "#e8833a" },
+      { clave: "combustible", nombre: "Combustible", color: "#4f7fd1" },
     ], { formato: UI.dinero, formatoEje: (v) => `$${UI.corto(v)}` });
   }
 
@@ -84,5 +90,6 @@
     redibujo = setTimeout(() => { if (statsEl.offsetParent) dibujar(false); }, 150);
   });
   window.addEventListener("trailersys:module-activated", (e) => { if (e.detail?.module === "mantenimientos") cargar(); });
+  window.addEventListener("trailersys:combustible-resumen", (e) => { combustibleMes = e.detail?.porMes || null; dibujar(false); });
   window.addEventListener("trailersys:data-changed", (e) => { if (e.detail?.resource === "mantenimientos") cargar(); });
 })();

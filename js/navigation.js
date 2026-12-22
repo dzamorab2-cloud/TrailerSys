@@ -69,8 +69,15 @@
     }));
   }
 
+  // En movil el menu es un panel que tapa la pantalla: al elegir un modulo
+  // se cierra solo (en escritorio "sidebar-toggled" significa colapsado y
+  // se respeta lo que el usuario eligio).
+  const esMovil = () => window.matchMedia("(max-width: 860px)").matches;
   navLinks.forEach((link) => {
-    link.addEventListener("click", () => activateModule(link.dataset.module));
+    link.addEventListener("click", () => {
+      activateModule(link.dataset.module);
+      if (esMovil()) document.getElementById("appShell").classList.remove("sidebar-toggled");
+    });
   });
 
   activateModule("dashboard");

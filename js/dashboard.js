@@ -776,7 +776,8 @@
   // --- Operacion de demo (solo Administrador): POST /demo/operacion ---
   const btnDemo = document.getElementById("btnDemoOperacion");
   if (btnDemo && session?.role === "administrador") {
-    btnDemo.hidden = false;
+    // En produccion el servidor la desactiva: el boton ni se muestra.
+    trailersysObtenerConfigPublica().then((c) => { btnDemo.hidden = !c.demoHabilitada; });
     btnDemo.addEventListener("click", () => {
       trailersysConfirm({
         title: "Generar operación de demo",

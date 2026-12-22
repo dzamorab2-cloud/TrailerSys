@@ -60,7 +60,10 @@ public record ViajeResponse(
         String evidenciaRecepcionCliente,
         String estadoReclamoCliente,
         LocalDateTime fechaResolucionReclamoCliente,
-        String respuestaReclamoCliente
+        String respuestaReclamoCliente,
+        String docsAutorizacionMotivo,
+        String docsAutorizadoPor,
+        LocalDateTime docsAutorizadoEn
 ) {
     public static ViajeResponse from(Viaje v) {
         RutaDto ruta = null;
@@ -91,6 +94,7 @@ public record ViajeResponse(
                 v.getObservacionConfirmacionCliente(), v.getConfirmadoPorCliente(),
                 v.getNovedadRecepcionCliente(), v.getEvidenciaRecepcionCliente(),
                 v.getEstadoReclamoCliente(), v.getFechaResolucionReclamoCliente(),
-                v.getRespuestaReclamoCliente());
+                v.getRespuestaReclamoCliente(),
+                v.getDocsAutorizacionMotivo(), v.getDocsAutorizadoPor(), v.getDocsAutorizadoEn());
     }
 }

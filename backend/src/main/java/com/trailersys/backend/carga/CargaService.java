@@ -11,16 +11,20 @@ import com.trailersys.backend.cliente.Cliente;
 import com.trailersys.backend.cliente.ClienteRepository;
 import com.trailersys.backend.common.ConflictException;
 import com.trailersys.backend.common.ResourceNotFoundException;
+import com.trailersys.backend.viaje.ViajeRepository;
 
 @Service
 public class CargaService {
 
     private final CargaRepository repository;
     private final ClienteRepository clienteRepository;
+    private final ViajeRepository viajeRepository;
 
-    public CargaService(CargaRepository repository, ClienteRepository clienteRepository) {
+    public CargaService(CargaRepository repository, ClienteRepository clienteRepository,
+                        ViajeRepository viajeRepository) {
         this.repository = repository;
         this.clienteRepository = clienteRepository;
+        this.viajeRepository = viajeRepository;
     }
 
     public List<Carga> listar(EstadoCarga estado, String search) {
@@ -91,6 +95,14 @@ public class CargaService {
     @Transactional
     public void eliminar(Long id) {
         Carga carga = obtener(id);
+        // Una carga ya transportada (Entregada) cuyo viaje se elimino queda
+        // huerfana: ningun viaje la referencia, asi que se puede borrar. Si
+        // algun viaje la usa, se mantiene la regla de solo "Pendiente" (y una
+        // Cancelada se conserva como historial).
+        if (carga.getEstado() == EstadoCarga.ENTREGADA && viajeRepository.findByCarga_Id(id).isEmpty()) {
+            repository.deleteById(id);
+            return;
+        }
         requerirPendiente(carga);
         repository.deleteById(id);
     }

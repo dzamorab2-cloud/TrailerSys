@@ -31,6 +31,13 @@ const TRAILERSYS_API_BASE_URL = (() => {
   if (esLocal && port !== "8080") {
     return "http://localhost:8080/api";
   }
+  // Misma red WiFi (ej. abrir http://192.168.1.20:5173 desde el celular): el
+  // backend esta en la misma PC, puerto 8080 - no en "localhost", que en el
+  // celular seria el propio telefono.
+  const esRedLocal = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(hostname) || hostname.endsWith(".local");
+  if (esRedLocal && port !== "8080") {
+    return `${protocol}//${hostname}:8080/api`;
+  }
   // Produccion (o backend sirviendo el frontend en local): mismo origen.
   return `${origin}/api`;
 })();
@@ -44,7 +51,10 @@ function trailersysObtenerConfigPublica() {
     trailersysConfigPublicaPromise = fetch(`${TRAILERSYS_API_BASE_URL}/auth/config`)
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null)
-      .then((data) => ({ simulacionHabilitada: data?.simulacionHabilitada !== false }));
+      .then((data) => ({
+        simulacionHabilitada: data?.simulacionHabilitada !== false,
+        demoHabilitada: data?.demoHabilitada !== false,
+      }));
   }
   return trailersysConfigPublicaPromise;
 }
@@ -100,6 +110,46 @@ async function trailersysApiRequest(method, path, body) {
   return data;
 }
 
+/**
+ * Descarga un PDF de la API (factura o proforma). En el celular, si el
+ * navegador puede compartir archivos, abre el menu de compartir (WhatsApp,
+ * correo...); si no, lo descarga con su nombre.
+ */
+async function trailersysDescargarPdf(path, nombreArchivo) {
+  const session = trailersysGetSession();
+  let response;
+  try {
+    response = await fetch(`${TRAILERSYS_API_BASE_URL}${path}`, {
+      headers: session?.token ? { Authorization: `Bearer ${session.token}` } : {},
+    });
+  } catch {
+    throw new TrailersysApiError("No se pudo conectar con el servidor. Verifica tu conexión.", 0);
+  }
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw new TrailersysApiError(data?.message || "No se pudo generar el PDF.", response.status);
+  }
+  const blob = await response.blob();
+  const archivo = new File([blob], nombreArchivo, { type: blob.type || "application/pdf" });
+  const esTactil = window.matchMedia("(pointer: coarse)").matches;
+  if (esTactil && navigator.canShare && navigator.canShare({ files: [archivo] })) {
+    try {
+      await navigator.share({ files: [archivo], title: nombreArchivo });
+      return;
+    } catch (error) {
+      if (error?.name === "AbortError") return; // el usuario cerro el menu de compartir
+    }
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nombreArchivo;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
 async function trailersysPagedRequest(resource, page = 0, size = 24, extraParams = {}) {
   const params = new URLSearchParams({ page, size });
   Object.entries(extraParams).forEach(([key, value]) => {
@@ -112,7 +162,10 @@ function trailersysRenderPager(anchor, data, onPage) {
   const anchorEl = typeof anchor === "string" ? document.getElementById(anchor) : anchor;
   if (!anchorEl) return;
   let pager = anchorEl.nextElementSibling;
-  if (!data) {
+  if (!data || Math.max(1, data.totalPages) <= 1) {
+    // Una sola pagina: no hay a donde moverse, y el total ya lo muestra el
+    // contador de resultados (el ancla) - un paginador ahi solo repetia el
+    // total con "Pagina 1 de 1".
     // Sin datos (lista vacia, sin resultados de busqueda, o error de carga):
     // si quedo un paginador de un render anterior con resultados, hay que
     // quitarlo - si no, se ve un "X registros - Pagina Y de Z" residual que
@@ -123,7 +176,7 @@ function trailersysRenderPager(anchor, data, onPage) {
   if (!pager || !pager.classList.contains("pagination")) {
     pager = document.createElement("div"); pager.className = "pagination"; anchorEl.after(pager);
   }
-  pager.innerHTML = `<span>${Number(data.totalElements).toLocaleString("es-EC")} registros · Página ${data.number + 1} de ${Math.max(1, data.totalPages)}</span><div class="pagination-actions"><button class="btn btn-ghost pager-prev" ${data.first ? "disabled" : ""}>Anterior</button><button class="btn btn-ghost pager-next" ${data.last ? "disabled" : ""}>Siguiente</button></div>`;
+  pager.innerHTML = `<span>Página ${data.number + 1} de ${data.totalPages}</span><div class="pagination-actions"><button class="btn btn-ghost pager-prev" ${data.first ? "disabled" : ""}>Anterior</button><button class="btn btn-ghost pager-next" ${data.last ? "disabled" : ""}>Siguiente</button></div>`;
   pager.querySelector(".pager-prev").onclick = () => onPage(data.number - 1);
   pager.querySelector(".pager-next").onclick = () => onPage(data.number + 1);
 }
