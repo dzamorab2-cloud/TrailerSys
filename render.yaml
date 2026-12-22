@@ -1,0 +1,45 @@
+# Blueprint de Render: un solo servicio web (Docker) que sirve la API y el
+# frontend desde el mismo dominio. La base de datos va en Neon (gratis).
+# Pasos: PUBLICAR-RENDER.md. Las claves NO se escriben aqui: Render las
+# pide al crear el servicio (sync: false) o las genera (generateValue).
+services:
+  - type: web
+    name: trailersys
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/auth/config
+    autoDeploy: true
+    envVars:
+      # Memoria: el plan gratis tiene 512 MB y 0,1 CPU.
+      - key: JAVA_OPTS
+        value: "-XX:MaxRAMPercentage=60 -XX:+UseSerialGC -Xss512k -XX:ReservedCodeCacheSize=48m -XX:MaxMetaspaceSize=160m -XX:TieredStopAtLevel=1"
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: TZ
+        value: America/Guayaquil
+      # Base de datos en Neon (datos de la cadena de conexion de Neon).
+      - key: DB_HOST
+        sync: false
+      - key: DB_NOMBRE
+        sync: false
+      - key: DB_USUARIO
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_PARAMETROS
+        value: "?sslmode=require"
+      - key: DB_POOL_MAX
+        value: "4"
+      # Sesiones: Render genera una clave aleatoria larga.
+      - key: JWT_SECRET
+        generateValue: true
+      # Administrador inicial (solo se crea si no existe ninguno).
+      - key: ADMIN_USUARIO
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SIMULACION_HABILITADA
+        value: "false"
+      - key: EMPRESA_NOMBRE
+        value: TrailerSys

@@ -3,6 +3,9 @@
 Esta guía pone TrailerSys en un servidor real, accesible desde internet,
 con datos reales y sin las cuentas de demostración.
 
+> Para publicarla gratis en Render + Neon, sin servidor propio, sigue
+> [PUBLICAR-RENDER.md](PUBLICAR-RENDER.md).
+
 ## Qué cambia en producción
 
 | | Desarrollo (local) | Producción (perfil `prod`) |
