@@ -8,6 +8,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import com.trailersys.backend.common.ResourceNotFoundException;
+import com.trailersys.backend.vehiculo.documento.DocumentoVehiculoService;
 
 @RestController
 @RequestMapping("/api/mantenimientos/{mantenimientoId}/evidencias")
@@ -23,9 +24,14 @@ public class EvidenciaMantenimientoController {
         if(!CATEGORIAS.contains(categoria)) throw new IllegalArgumentException("Categoría de evidencia inválida.");
         if(archivo.isEmpty()||archivo.getSize()>10*1024*1024) throw new IllegalArgumentException("El archivo debe pesar entre 1 byte y 10 MB.");
         String tipo=archivo.getContentType()==null?"":archivo.getContentType().toLowerCase();
-        if(!TIPOS.contains(tipo)) throw new IllegalArgumentException("Solo se permiten PDF, JPG, PNG o WEBP.");
-        String nombre=archivo.getOriginalFilename()==null?"evidencia":archivo.getOriginalFilename().replaceAll("[\\r\\n\\\\/]","_");
-        var e=repository.save(new EvidenciaMantenimiento(service.obtener(mantenimientoId),categoria,nombre,tipo,archivo.getBytes()));
+        byte[] contenido=archivo.getBytes();
+        // El tipo declarado tiene que coincidir con los primeros bytes del archivo
+        // (mismo control que documentos y combustible): un .exe o un .html
+        // renombrado a .pdf se rechaza.
+        if(!TIPOS.contains(tipo)||!DocumentoVehiculoService.coincideConElContenido(tipo,contenido)) throw new IllegalArgumentException("Solo se permiten PDF, JPG, PNG o WEBP.");
+        String nombre=archivo.getOriginalFilename()==null||archivo.getOriginalFilename().isBlank()?"evidencia":archivo.getOriginalFilename().replaceAll("[\\r\\n\\\\/\"]","_");
+        if(nombre.length()>200) nombre=nombre.substring(nombre.length()-200);
+        var e=repository.save(new EvidenciaMantenimiento(service.obtener(mantenimientoId),categoria,nombre,tipo,contenido));
         return ResponseEntity.status(HttpStatus.CREATED).body(EvidenciaMantenimientoResponse.from(e));
     }
     @GetMapping("/{id}/archivo") public ResponseEntity<byte[]> descargar(@PathVariable Long mantenimientoId,@PathVariable Long id){

@@ -241,9 +241,12 @@
       ${pagos ? `<h3 style="font-size:14px">Pagos registrados</h3><table><thead><tr><th>Fecha</th><th>Método</th><th>Referencia</th><th class="num">Monto</th></tr></thead><tbody>${pagos}</tbody></table>` : ""}
       ${f.observaciones ? `<p><strong>Observaciones:</strong> ${esc(f.observaciones)}</p>` : ""}
       <div class="nota">Documento interno de control de cobros. No reemplaza al comprobante electrónico autorizado por el SRI.</div>
-      <script>window.onload=()=>{window.print();}<\/script>
       </body></html>`);
     ventana.document.close();
+    // La politica de seguridad (CSP) bloquea scripts escritos dentro de la
+    // ventana; por eso la impresion se pide desde aqui.
+    if (ventana.document.readyState === "complete") ventana.print();
+    else ventana.addEventListener("load", () => ventana.print());
   }
 
   // ======================================================================

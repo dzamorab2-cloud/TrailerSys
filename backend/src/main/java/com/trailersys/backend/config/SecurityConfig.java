@@ -28,10 +28,13 @@ public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final RestAuthenticationEntryPoint restAuthenticationEntryPoint;
     private final List<String> origenesPermitidos;
+    private final String politicaContenido;
 
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
                            RestAuthenticationEntryPoint restAuthenticationEntryPoint,
-                           @Value("${trailersys.cors.allowed-origins:http://localhost:*,https://*.devtunnels.ms}") List<String> origenesPermitidos) {
+                           @Value("${trailersys.cors.allowed-origins:http://localhost:*,https://*.devtunnels.ms}") List<String> origenesPermitidos,
+                           @Value("${trailersys.seguridad.csp}") String politicaContenido) {
+        this.politicaContenido = politicaContenido;
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.restAuthenticationEntryPoint = restAuthenticationEntryPoint;
         this.origenesPermitidos = origenesPermitidos.stream()
@@ -51,6 +54,11 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                // Content-Security-Policy (trailersys.seguridad.csp): el
+                // navegador solo ejecuta scripts de este mismo sitio y solo
+                // se conecta a la API, OpenStreetMap, Nominatim y OSRM. Si
+                // alguien lograra inyectar HTML, su <script> no correria.
+                .headers(h -> h.contentSecurityPolicy(csp -> csp.policyDirectives(politicaContenido)))
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(restAuthenticationEntryPoint))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**").permitAll()

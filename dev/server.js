@@ -9,9 +9,27 @@ const port = Number(process.argv[3] || 5173);
 // para que las pruebas E2E hablen con el backend de pruebas (:8081, base
 // trailersys_e2e) y no con el de desarrollo (:8080, base trailersys).
 const apiBase = process.env.TRAILERSYS_API_BASE_URL || "";
-const scriptApi = apiBase
-  ? `<script>window.TRAILERSYS_API_BASE_URL = ${JSON.stringify(apiBase)};</script>`
-  : "";
+// Va como archivo aparte (/__api-config.js) y no como <script> en linea,
+// porque la CSP solo permite scripts propios en archivo.
+const scriptApi = apiBase ? `<script src="/__api-config.js"></script>` : "";
+const configApi = `window.TRAILERSYS_API_BASE_URL = ${JSON.stringify(apiBase)};`;
+
+// Misma Content-Security-Policy que pone el backend en produccion
+// (trailersys.seguridad.csp), mas el backend de desarrollo en connect-src:
+// asi un script o un servicio externo nuevo que la rompa se nota ya aqui.
+const origenApi = apiBase ? new URL(apiBase).origin : "";
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+  "font-src 'self' https://cdn.jsdelivr.net",
+  "img-src 'self' data: blob: https://*.tile.openstreetmap.org",
+  `connect-src 'self' http://localhost:8080 http://*:8080 https://*.devtunnels.ms ${origenApi} https://nominatim.openstreetmap.org https://router.project-osrm.org`,
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -21,6 +39,7 @@ const MIME = {
   ".svg": "image/svg+xml",
   ".png": "image/png",
   ".jpg": "image/jpeg",
+  ".woff2": "font/woff2",
 };
 
 http
@@ -34,6 +53,11 @@ http
       return;
     }
     if (urlPath === "/") urlPath = "/index.html";
+    if (urlPath === "/__api-config.js" && apiBase) {
+      res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" });
+      res.end(configApi);
+      return;
+    }
     const filePath = path.resolve(root, "." + urlPath);
 
     // Solo se sirven archivos de la carpeta del proyecto: sin esto, una
@@ -54,7 +78,9 @@ http
       if (ext === ".html" && scriptApi) {
         data = Buffer.from(data.toString("utf8").replace("<head>", "<head>" + scriptApi), "utf8");
       }
-      res.writeHead(200, { "Content-Type": MIME[ext] || "application/octet-stream" });
+      const cabeceras = { "Content-Type": MIME[ext] || "application/octet-stream" };
+      if (ext === ".html") cabeceras["Content-Security-Policy"] = CSP;
+      res.writeHead(200, cabeceras);
       res.end(data);
     });
   })
