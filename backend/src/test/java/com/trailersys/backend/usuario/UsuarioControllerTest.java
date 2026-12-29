@@ -6,18 +6,21 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import com.trailersys.backend.common.ConflictException;
 
 /**
  * "Cliente asociado"/"Conductor asociado" vinculan la cuenta de acceso
@@ -40,6 +43,9 @@ class UsuarioControllerTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private UsuarioService usuarioService;
 
     private String tokenAdmin;
 
@@ -200,30 +206,37 @@ class UsuarioControllerTest {
                 .andExpect(jsonPath("$.message").value("No puedes eliminar tu propia cuenta."));
     }
 
+    /**
+     * Por la API este caso ya no se puede dar: quien llama tiene que ser un
+     * administrador ACTIVO (el filtro JWT rechaza a los inactivos) y no puede
+     * eliminarse a si mismo, asi que el objetivo nunca es "el ultimo". La
+     * regla se sigue verificando en el servicio, por si otro camino la usa.
+     */
     @Test
     void noSePuedeEliminarAlUltimoAdministradorActivo() throws Exception {
         Long unicoAdminId = crearAdministrador("unicoadmineliminar");
         List<Long> desactivados = desactivarTodosLosAdministradoresMenos(unicoAdminId);
         try {
-            mockMvc.perform(delete("/api/usuarios/" + unicoAdminId)
-                            .header("Authorization", "Bearer " + tokenAdmin))
-                    .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.message").value("Debe existir al menos un administrador activo."));
+            assertThatThrownBy(() -> usuarioService.eliminar(unicoAdminId, "otro-usuario"))
+                    .isInstanceOf(ConflictException.class)
+                    .hasMessage("Debe existir al menos un administrador activo.");
         } finally {
             reactivar(desactivados);
         }
     }
 
+    // El unico administrador activo es quien llama (admintestusuario): un
+    // administrador inactivo ya no puede usar la API (su token se rechaza).
     @Test
     void noSePuedeDesactivarAlUltimoAdministradorActivo() throws Exception {
-        Long unicoAdminId = crearAdministrador("unicoadmindesactivar");
+        Long unicoAdminId = usuarioRepository.findByUsernameIgnoreCase("admintestusuario").orElseThrow().getId();
         List<Long> desactivados = desactivarTodosLosAdministradoresMenos(unicoAdminId);
         try {
             mockMvc.perform(put("/api/usuarios/" + unicoAdminId)
                             .header("Authorization", "Bearer " + tokenAdmin)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
-                                    {"username":"unicoadmindesactivar","nombre":"Unico Admin",
+                                    {"username":"admintestusuario","nombre":"Admin Test",
                                      "rol":"ADMINISTRADOR","activo":false}
                                     """))
                     .andExpect(status().isConflict())
@@ -235,14 +248,14 @@ class UsuarioControllerTest {
 
     @Test
     void noSePuedeCambiarleElRolAlUltimoAdministradorActivo() throws Exception {
-        Long unicoAdminId = crearAdministrador("unicoadminrol");
+        Long unicoAdminId = usuarioRepository.findByUsernameIgnoreCase("admintestusuario").orElseThrow().getId();
         List<Long> desactivados = desactivarTodosLosAdministradoresMenos(unicoAdminId);
         try {
             mockMvc.perform(put("/api/usuarios/" + unicoAdminId)
                             .header("Authorization", "Bearer " + tokenAdmin)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
-                                    {"username":"unicoadminrol","nombre":"Unico Admin",
+                                    {"username":"admintestusuario","nombre":"Admin Test",
                                      "rol":"COORDINADOR","activo":true}
                                     """))
                     .andExpect(status().isConflict())
@@ -287,9 +300,9 @@ class UsuarioControllerTest {
     // restaurarlos despues con reactivar() - si no, admintestusuario (o el
     // admin de otra clase) queda inactivo y el @BeforeEach de la siguiente
     // prueba (que hace login de nuevo) falla, porque un usuario inactivo no
-    // puede autenticarse (ver AuthController.login()). El token ya emitido
-    // (tokenAdmin) sigue funcionando igual mientras tanto: el filtro JWT no
-    // vuelve a consultar "activo" en cada request, solo valida la firma.
+    // puede autenticarse (ver AuthController.login()). Ojo: el filtro JWT SI
+    // revisa "activo" en cada peticion, asi que quien hace la llamada debe
+    // ser el administrador que queda activo.
     private List<Long> desactivarTodosLosAdministradoresMenos(Long idQueQueda) {
         List<Usuario> afectados = usuarioRepository.findAll().stream()
                 .filter(u -> u.getRol() == Rol.ADMINISTRADOR && u.isActivo() && !u.getId().equals(idQueQueda))

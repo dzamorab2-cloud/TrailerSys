@@ -2,9 +2,9 @@ package com.trailersys.backend.viaje;
 
 import java.util.List;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import com.trailersys.backend.viaje.dto.PuntoRuta;
 
 /**
@@ -26,7 +26,7 @@ public final class RutaPathCodec {
         }
         try {
             return MAPPER.writeValueAsString(path);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("No se pudo serializar el trazado de la ruta.", e);
         }
     }
@@ -38,7 +38,7 @@ public final class RutaPathCodec {
         try {
             return MAPPER.readValue(json, new TypeReference<List<PuntoRuta>>() {
             });
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return null;
         }
     }

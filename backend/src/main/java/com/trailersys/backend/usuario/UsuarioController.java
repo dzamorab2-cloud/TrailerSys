@@ -2,6 +2,7 @@ package com.trailersys.backend.usuario;
 
 import java.security.Principal;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -45,6 +46,16 @@ public class UsuarioController {
     @PutMapping("/{id}")
     public UsuarioResponse actualizar(@PathVariable Long id, @Valid @RequestBody UsuarioRequest request) {
         return UsuarioResponse.from(service.actualizar(id, request));
+    }
+
+    @PostMapping("/{id}/cerrar-sesiones")
+    public UsuarioResponse cerrarSesiones(@PathVariable Long id) {
+        return UsuarioResponse.from(service.cerrarSesiones(id));
+    }
+
+    @PostMapping("/cerrar-sesiones")
+    public Map<String, Integer> cerrarTodasLasSesiones(Principal principal) {
+        return Map.of("cerradas", service.cerrarTodasLasSesiones(principal.getName()));
     }
 
     @DeleteMapping("/{id}")

@@ -19,7 +19,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.trailersys.backend.common.ConflictException;
 import com.trailersys.backend.common.ResourceNotFoundException;
 import com.trailersys.backend.respaldo.dto.ConfiguracionRespaldoRequest;

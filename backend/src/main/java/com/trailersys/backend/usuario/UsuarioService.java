@@ -6,12 +6,14 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.trailersys.backend.auth.LoginLimitador;
 import com.trailersys.backend.cliente.Cliente;
 import com.trailersys.backend.cliente.ClienteRepository;
 import com.trailersys.backend.common.ConflictException;
 import com.trailersys.backend.common.ResourceNotFoundException;
 import com.trailersys.backend.conductor.Conductor;
 import com.trailersys.backend.conductor.ConductorRepository;
+import com.trailersys.backend.security.SesionService;
 import com.trailersys.backend.usuario.dto.UsuarioRequest;
 
 @Service
@@ -20,13 +22,18 @@ public class UsuarioService {
     private final ClienteRepository clienteRepository;
     private final ConductorRepository conductorRepository;
     private final PasswordEncoder passwordEncoder;
+    private final SesionService sesionService;
+    private final LoginLimitador loginLimitador;
 
     public UsuarioService(UsuarioRepository repository, ClienteRepository clienteRepository,
-                           ConductorRepository conductorRepository, PasswordEncoder passwordEncoder) {
+                           ConductorRepository conductorRepository, PasswordEncoder passwordEncoder,
+                           SesionService sesionService, LoginLimitador loginLimitador) {
         this.repository = repository;
         this.clienteRepository = clienteRepository;
         this.conductorRepository = conductorRepository;
         this.passwordEncoder = passwordEncoder;
+        this.sesionService = sesionService;
+        this.loginLimitador = loginLimitador;
     }
 
     public List<Usuario> listar() {
@@ -57,6 +64,15 @@ public class UsuarioService {
         Usuario usuario = obtener(id);
         validarUsernameDisponible(request.username(), id);
         impedirUltimoAdministrador(usuario, request.rol(), request.activo());
+        boolean cambiaPassword = request.password() != null && !request.password().isBlank();
+        // Cualquiera de estos cambios deja sin efecto las sesiones abiertas
+        // de la cuenta (ver Usuario.cerrarSesiones()): quien fue desactivado
+        // o cambio de rol no debe seguir usando su token viejo hasta 8 horas.
+        boolean cierraSesiones = cambiaPassword
+                || usuario.getRol() != request.rol()
+                || (usuario.isActivo() && !request.activo())
+                || !usuario.getUsername().equals(request.username().trim());
+        String usernameAnterior = usuario.getUsername();
         usuario.setUsername(request.username().trim());
         usuario.setNombre(request.nombre().trim());
         usuario.setCorreo(normalizar(request.correo()));
@@ -73,8 +89,38 @@ public class UsuarioService {
             // aun con la contraseña correcta.
             usuario.setIntentosFallidos(0);
             usuario.setBloqueadoHasta(null);
+            loginLimitador.desbloquearCuenta(usernameAnterior);
+            loginLimitador.desbloquearCuenta(usuario.getUsername());
+        }
+        if (cierraSesiones) {
+            usuario.cerrarSesiones();
+            sesionService.invalidar(usuario.getId());
         }
         return usuario;
+    }
+
+    /** Boton "Cerrar sesiones" de un usuario: lo saca de todos sus dispositivos. */
+    @Transactional
+    public Usuario cerrarSesiones(Long id) {
+        Usuario usuario = obtener(id);
+        usuario.cerrarSesiones();
+        sesionService.invalidar(id);
+        return usuario;
+    }
+
+    /**
+     * Boton de emergencia "Cerrar todas las sesiones": todos los usuarios
+     * deben volver a iniciar sesion, menos quien lo pulsa (asi no se queda
+     * afuera en medio de una emergencia). Queda en la auditoria una fila
+     * por cuenta, con el nombre del administrador.
+     */
+    @Transactional
+    public int cerrarTodasLasSesiones(String usuarioActual) {
+        Usuario actual = repository.findByUsernameIgnoreCase(usuarioActual)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado: " + usuarioActual));
+        int cerradas = repository.cerrarSesionesExcepto(actual.getId());
+        sesionService.invalidarTodo();
+        return cerradas;
     }
 
     /**
@@ -150,6 +196,7 @@ public class UsuarioService {
         }
         impedirUltimoAdministrador(usuario, usuario.getRol(), false);
         repository.delete(usuario);
+        sesionService.invalidar(id);
     }
 
     private void validarUsernameDisponible(String username, Long idActual) {

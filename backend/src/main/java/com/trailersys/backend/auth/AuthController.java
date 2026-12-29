@@ -15,9 +15,11 @@ import org.springframework.web.bind.annotation.RestController;
 import com.trailersys.backend.common.ConflictException;
 import com.trailersys.backend.common.CuentaBloqueadaException;
 import com.trailersys.backend.security.JwtService;
+import com.trailersys.backend.security.SesionService;
 import com.trailersys.backend.usuario.Usuario;
 import com.trailersys.backend.usuario.UsuarioRepository;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
 import java.security.Principal;
@@ -33,32 +35,43 @@ public class AuthController {
     private static final int LIMITE_FOTO_CARACTERES = 3_000_000;
 
     /**
-     * Proteccion contra fuerza bruta: sin esto /api/auth/login no tenia
-     * ningun limite de intentos, asi que cualquiera podia probar contraseñas
-     * contra una cuenta conocida (por ejemplo "coordinador") sin restriccion
-     * alguna. Al quinto intento fallido SEGUIDO se bloquea la cuenta 15
-     * minutos - ni siquiera se revisa la contraseña mientras dure el
-     * bloqueo. Un login correcto, o que un Administrador le resetee la
-     * contraseña desde Configuracion, reinicia el contador (ver
-     * UsuarioService.actualizar()).
+     * Proteccion contra fuerza bruta, en dos niveles:
+     * - LoginLimitador (en memoria, por IP): 5 fallos seguidos contra una
+     *   cuenta desde una misma conexion la bloquean SOLO para esa conexion,
+     *   y 10 fallos desde una IP bloquean esa IP. Asi nadie puede dejar
+     *   afuera al administrador probando claves desde su propia conexion.
+     * - Bloqueo de la cuenta para todos (Usuario.bloqueadoHasta), ahora con
+     *   un umbral alto: solo salta ante un ataque repartido entre muchas IP.
+     * Mientras dure un bloqueo ni siquiera se revisa la contraseña. Un login
+     * correcto, o que un Administrador le resetee la contraseña desde
+     * Configuracion, reinicia los contadores (ver UsuarioService.actualizar()).
      */
-    private static final int MAX_INTENTOS_FALLIDOS = 5;
-    private static final int MINUTOS_BLOQUEO = 15;
+    private final int maxFallosCuenta;
+    private final int minutosBloqueo;
 
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final SesionService sesionService;
+    private final LoginLimitador limitador;
 
     private final boolean simulacionHabilitada;
 
     private final boolean demoHabilitada;
 
     public AuthController(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder, JwtService jwtService,
+                          SesionService sesionService, LoginLimitador limitador,
                           @Value("${trailersys.simulacion.habilitada:true}") boolean simulacionHabilitada,
-                          @Value("${trailersys.demo.operacion-habilitada:true}") boolean demoHabilitada) {
+                          @Value("${trailersys.demo.operacion-habilitada:true}") boolean demoHabilitada,
+                          @Value("${trailersys.login.max-fallos-cuenta:30}") int maxFallosCuenta,
+                          @Value("${trailersys.login.minutos-bloqueo:15}") int minutosBloqueo) {
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.sesionService = sesionService;
+        this.limitador = limitador;
+        this.maxFallosCuenta = maxFallosCuenta;
+        this.minutosBloqueo = minutosBloqueo;
         this.simulacionHabilitada = simulacionHabilitada;
         this.demoHabilitada = demoHabilitada;
     }
@@ -75,10 +88,20 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
+    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        String ip = http.getRemoteAddr();
+        limitador.bloqueo(ip, request.username()).ifPresent(mensaje -> {
+            throw new CuentaBloqueadaException(mensaje);
+        });
         Usuario usuario = usuarioRepository.findByUsernameIgnoreCase(request.username())
                 .filter(Usuario::isActivo)
-                .orElseThrow(() -> new BadCredentialsException("Usuario o contraseña incorrectos."));
+                .orElse(null);
+        if (usuario == null) {
+            // Un usuario que no existe tambien cuenta para el limite por IP:
+            // si no, se podrian probar nombres de usuario sin freno.
+            limitador.registrarFallo(ip, request.username());
+            throw new BadCredentialsException("Usuario o contraseña incorrectos.");
+        }
 
         LocalDateTime ahora = LocalDateTime.now();
         if (usuario.getBloqueadoHasta() != null) {
@@ -94,20 +117,22 @@ public class AuthController {
         }
 
         if (!passwordEncoder.matches(request.password(), usuario.getPasswordHash())) {
+            limitador.registrarFallo(ip, request.username());
             usuario.setIntentosFallidos(usuario.getIntentosFallidos() + 1);
-            if (usuario.getIntentosFallidos() >= MAX_INTENTOS_FALLIDOS) {
-                usuario.setBloqueadoHasta(ahora.plusMinutes(MINUTOS_BLOQUEO));
+            if (usuario.getIntentosFallidos() >= maxFallosCuenta) {
+                usuario.setBloqueadoHasta(ahora.plusMinutes(minutosBloqueo));
             }
             usuarioRepository.save(usuario);
             throw new BadCredentialsException("Usuario o contraseña incorrectos.");
         }
 
+        limitador.registrarExito(ip, request.username());
         if (usuario.getIntentosFallidos() > 0) {
             usuario.setIntentosFallidos(0);
             usuarioRepository.save(usuario);
         }
 
-        String token = jwtService.generarToken(usuario.getUsername(), usuario.getRol().name());
+        String token = generarToken(usuario);
         LoginResponse response = new LoginResponse(
                 token, usuario.getId(), usuario.getUsername(), usuario.getNombre(), usuario.getRol().name());
         return ResponseEntity.ok(response);
@@ -138,7 +163,7 @@ public class AuthController {
      */
     @PutMapping("/me/password")
     @Transactional
-    public ResponseEntity<Void> cambiarPassword(@Valid @RequestBody CambiarPasswordRequest request,
+    public Map<String, String> cambiarPassword(@Valid @RequestBody CambiarPasswordRequest request,
                                                 Principal principal) {
         if (principal == null || "anonymousUser".equals(principal.getName())) {
             throw new BadCredentialsException("No autenticado.");
@@ -153,7 +178,17 @@ public class AuthController {
             throw new ConflictException("La nueva contraseña debe ser distinta de la actual.");
         }
         usuario.setPasswordHash(passwordEncoder.encode(request.passwordNueva()));
-        return ResponseEntity.noContent().build();
+        // Una clave nueva cierra todas las sesiones abiertas con la anterior
+        // (por si alguien mas la conocia). La sesion desde donde se hizo el
+        // cambio sigue: recibe un token nuevo con la version actual.
+        usuario.cerrarSesiones();
+        sesionService.invalidar(usuario.getId());
+        return Map.of("token", generarToken(usuario));
+    }
+
+    private String generarToken(Usuario usuario) {
+        return jwtService.generarToken(usuario.getId(), usuario.getUsername(), usuario.getRol().name(),
+                usuario.getVersionSesion());
     }
 
     /**

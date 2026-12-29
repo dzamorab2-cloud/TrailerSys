@@ -22,6 +22,19 @@
 -- actual de la fila, no acumula sobre corridas anteriores).
 -- ============================================================================
 
+-- Candado: estos datos de volumen solo existen en la PC de desarrollo. Si
+-- este script se corre contra otro servidor (Neon/Render) se detiene sin
+-- cambiar nada (ON_ERROR_STOP hace que psql no siga con lo de abajo).
+\set ON_ERROR_STOP on
+DO $$
+BEGIN
+    IF inet_server_addr() IS NOT NULL
+       AND NOT (inet_server_addr() << inet '127.0.0.0/8' OR inet_server_addr() = inet '::1') THEN
+        RAISE EXCEPTION 'Este script de limpieza solo se corre en la base de desarrollo de esta PC (servidor actual: %).',
+            inet_server_addr();
+    END IF;
+END $$;
+
 BEGIN;
 
 -- 1) Fechas de salida: se reparten proporcionalmente (se conserva el orden

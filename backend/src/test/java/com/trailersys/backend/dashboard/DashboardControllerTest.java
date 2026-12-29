@@ -10,13 +10,13 @@ import java.time.LocalDateTime;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.trailersys.backend.carga.Carga;
 import com.trailersys.backend.carga.CargaRepository;
 import com.trailersys.backend.carga.EstadoCarga;
@@ -156,7 +156,7 @@ class DashboardControllerTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        var origenes = objectMapper.readTree(body).get("proximosViajes").findValuesAsText("origen");
+        var origenes = objectMapper.readTree(body).get("proximosViajes").findValuesAsString("origen");
         assertThat(origenes).contains("Futuro");
         assertThat(origenes).doesNotContain("Atrasado");
     }
@@ -288,7 +288,7 @@ class DashboardControllerTest {
 
         var viajes = objectMapper.readTree(body);
         assertThat(viajes.size()).isLessThanOrEqualTo(10);
-        assertThat(viajes.findValuesAsText("origen")).contains("EnRuta-Origen").doesNotContain("EnRuta-Programado");
+        assertThat(viajes.findValuesAsString("origen")).contains("EnRuta-Origen").doesNotContain("EnRuta-Programado");
         for (var v : viajes) {
             if ("EnRuta-Origen".equals(v.get("origen").asText())) {
                 assertThat(v.get("path")).hasSize(3);
@@ -382,7 +382,7 @@ class DashboardControllerTest {
 
         var tipos = json.get("cargaPorTipo");
         assertThat(tipos.size()).isLessThanOrEqualTo(6);
-        assertThat(tipos.findValuesAsText("tipo")).contains("Tipo-Analitica").doesNotContain("Tipo-Cancelada");
+        assertThat(tipos.findValuesAsString("tipo")).contains("Tipo-Analitica").doesNotContain("Tipo-Cancelada");
     }
 
     @Test

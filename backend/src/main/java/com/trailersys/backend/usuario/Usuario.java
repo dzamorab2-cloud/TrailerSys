@@ -93,6 +93,17 @@ public class Usuario {
 
     private LocalDateTime bloqueadoHasta;
 
+    /**
+     * Version de las sesiones de esta cuenta. Cada JWT lleva la version con
+     * la que se emitio (claim "sv") y JwtAuthenticationFilter lo rechaza si
+     * ya no coincide. Subirla cierra en el acto todas las sesiones abiertas
+     * de la cuenta: se hace al desactivarla, al cambiarle la contraseña, el
+     * rol o el nombre de usuario, o cuando un Administrador pulsa "Cerrar
+     * sesiones". Mismo "default 0" que intentosFallidos (tabla con filas).
+     */
+    @Column(name = "version_sesion", nullable = false, columnDefinition = "integer not null default 0")
+    private int versionSesion = 0;
+
     protected Usuario() {
     }
 
@@ -195,5 +206,14 @@ public class Usuario {
 
     public void setBloqueadoHasta(LocalDateTime bloqueadoHasta) {
         this.bloqueadoHasta = bloqueadoHasta;
+    }
+
+    public int getVersionSesion() {
+        return versionSesion;
+    }
+
+    /** Invalida todos los JWT emitidos hasta ahora para esta cuenta. */
+    public void cerrarSesiones() {
+        this.versionSesion++;
     }
 }

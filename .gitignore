@@ -20,3 +20,5 @@ database/*.class
 # Secretos de despliegue
 .env
 backups/
+# Copias que hace restore.ps1 -Replace antes de reemplazar una base
+database/antes-de-restaurar/

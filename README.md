@@ -6,7 +6,7 @@ clientes, cargas, viajes (con mapa y ruta gratuitos), seguimiento
 mantenimientos. Control de acceso por rol (Administrador, Coordinador,
 Responsable de Mantenimiento, Conductor, Supervisor).
 
-- **Backend**: Java 21 + Spring Boot 3.5, API REST sobre PostgreSQL,
+- **Backend**: Java 21 + Spring Boot 4.2, API REST sobre PostgreSQL,
   autenticación con JWT.
 - **Frontend**: HTML/CSS/JS sin frameworks ni build step, consumiendo la
   API con `fetch()`.

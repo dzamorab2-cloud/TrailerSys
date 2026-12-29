@@ -3,7 +3,8 @@
  * Utilidades compartidas entre los specs de la suite E2E. No es un archivo
  * de tests (no termina en .spec.js), asi que Playwright no lo ejecuta.
  */
-const API_BASE = 'http://localhost:8080/api';
+// E2E_API_BASE lo fija e2e/correr-e2e-aislado.ps1 (backend de pruebas :8081).
+const API_BASE = process.env.E2E_API_BASE || 'http://localhost:8080/api';
 
 /** Sufijo corto y unico para no colisionar con datos de otras corridas (placas, identificaciones, usernames son unique en la BD). */
 function uid() {

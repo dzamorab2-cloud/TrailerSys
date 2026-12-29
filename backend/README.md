@@ -1,6 +1,6 @@
 # TrailerSys Backend
 
-API REST en Java + Spring Boot 3.5 que reemplazara, modulo por modulo, la
+API REST en Java + Spring Boot 4.2 que reemplazara, modulo por modulo, la
 capa `localStorage` del prototipo frontend. Incluye:
 
 - **Autenticacion** con JWT (`POST /api/auth/login`), reemplazando el

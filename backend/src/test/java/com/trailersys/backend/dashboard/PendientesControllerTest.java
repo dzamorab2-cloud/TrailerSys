@@ -10,14 +10,14 @@ import java.time.LocalDateTime;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.trailersys.backend.CodigosPrueba;
 import com.trailersys.backend.carga.Carga;
 import com.trailersys.backend.carga.CargaRepository;
@@ -140,10 +140,10 @@ class PendientesControllerTest {
         assertThat(d.get("porValidar").get(0).get("id").asLong()).isEqualTo(porValidar.getId());
         assertThat(d.get("porValidar").get(0).get("conductor").asText()).isEqualTo("Conductor Pendientes");
         assertThat(d.get("porValidar").get(0).get("minutos").asLong()).isPositive();
-        assertThat(d.get("porValidar").findValuesAsText("id")).doesNotContain(String.valueOf(validada.getId()));
+        assertThat(d.get("porValidar").findValuesAsString("id")).doesNotContain(String.valueOf(validada.getId()));
 
         assertThat(d.get("atrasadosTotal").asLong()).isGreaterThanOrEqualTo(antes.get("atrasadosTotal").asLong() + 1);
-        assertThat(d.get("atrasados").findValuesAsText("id"))
+        assertThat(d.get("atrasados").findValuesAsString("id"))
                 .contains(String.valueOf(atrasado.getId()))
                 .doesNotContain(String.valueOf(aTiempo.getId()));
 

@@ -1227,7 +1227,7 @@
           </div>
 
           <div class="admin-users" id="adminUsuarios" hidden>
-            <div class="section-heading"><div><h2>Usuarios y acceso</h2><p>Administra cuentas, roles y estado de acceso.</p></div><button class="btn btn-primary" id="btnNuevoUsuario"><i class="bi bi-person-plus"></i>Nuevo usuario</button></div>
+            <div class="section-heading"><div><h2>Usuarios y acceso</h2><p>Administra cuentas, roles y estado de acceso.</p></div><div class="section-actions"><button class="btn btn-danger-text" id="btnCerrarTodasSesiones" title="Obliga a todos los demás usuarios a volver a iniciar sesión"><i class="bi bi-shield-lock"></i>Cerrar todas las sesiones</button><button class="btn btn-primary" id="btnNuevoUsuario"><i class="bi bi-person-plus"></i>Nuevo usuario</button></div></div>
             <div class="toolbar"><div class="toolbar-search"><i class="bi bi-search"></i><input id="usuarioBuscar" type="search" placeholder="Buscar usuario, nombre o correo" /></div><div class="toolbar-filters"><select id="usuarioRolFiltro" class="select-pill"><option value="">Todos los roles</option><option>ADMINISTRADOR</option><option>COORDINADOR</option><option>MANTENIMIENTO</option><option>CONDUCTOR</option><option>SUPERVISOR</option><option>CLIENTE</option></select></div></div>
             <div class="table-wrap card admin-table-card"><table class="report-table"><thead><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="usuariosBody"></tbody></table></div>
           </div>

@@ -4,7 +4,7 @@ const {
   uid, apiLogin, apiPost, apiGet, uiLogin, irAlModulo, evidencia, limpiar, cedulaUnica, placaUnica,
 } = require('./helpers');
 
-const API_BASE = 'http://localhost:8080/api';
+const API_BASE = process.env.E2E_API_BASE || 'http://localhost:8080/api';
 
 function isoEnDias(dias) {
   const d = new Date();

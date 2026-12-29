@@ -5,6 +5,12 @@ con datos reales y sin las cuentas de demostración.
 
 > Para publicarla gratis en Render + Neon, sin servidor propio, sigue
 > [PUBLICAR-RENDER.md](PUBLICAR-RENDER.md).
+>
+> Si roban una clave o sospechas un ataque, sigue
+> [EMERGENCIA.md](EMERGENCIA.md): cerrar sesiones, cambiar `JWT_SECRET` y la
+> clave de la base, y restaurar un respaldo.
+>
+> Copias de seguridad diarias y cómo restaurarlas: [RESPALDOS.md](RESPALDOS.md).
 
 ## Qué cambia en producción
 

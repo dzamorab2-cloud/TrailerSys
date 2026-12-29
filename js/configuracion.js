@@ -144,9 +144,13 @@
 
     passwordGuardar.disabled = true;
     try {
-      await trailersysApiRequest("PUT", "/auth/me/password", { passwordActual: actual, passwordNueva: nueva });
+      const respuesta = await trailersysApiRequest("PUT", "/auth/me/password", { passwordActual: actual, passwordNueva: nueva });
+      // La clave nueva cierra las demás sesiones de la cuenta; esta sigue
+      // abierta con el token nuevo que devuelve el backend.
+      const sesion = trailersysGetSession();
+      if (sesion && respuesta?.token) trailersysSetSession({ ...sesion, token: respuesta.token });
       passwordForm.reset();
-      mostrarMensajePassword("Contraseña actualizada correctamente.", false);
+      mostrarMensajePassword("Contraseña actualizada. Se cerraron tus sesiones en otros dispositivos.", false);
     } catch (error) {
       mostrarMensajePassword(error.message || "No se pudo actualizar la contraseña.", true);
     } finally {
